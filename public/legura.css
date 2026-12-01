@@ -54,8 +54,17 @@
 .legura-admin-nav .ax-sidebar-item[data-active='true'] { border-inline-start-color: var(--ax-primary); font-weight: 700; }
 .legura-admin-nav .ax-sidebar-item:focus-visible { outline: 2px solid var(--ax-primary); outline-offset: -2px; }
 @media (min-width: 821px) {
-  .legura-admin-shell[data-mode='embedded'] { overflow: clip; }
-  .legura-admin-nav { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+  /* Clip rounded corners without making the shell a scroll container. */
+  .ax-app-shell.legura-admin-shell[data-mode='embedded'] { overflow: clip; }
+  .legura-admin-shell > .ax-layout-sidebar {
+    position: sticky;
+    align-self: start;
+    top: 1rem;
+    min-height: 0;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
 }
 .legura-profile-details { display: grid; gap: 0.35rem; overflow-wrap: anywhere; }
 .legura-profile-details dt { color: var(--ax-text-muted); }
