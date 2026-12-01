@@ -64,6 +64,10 @@ Invoke-Request -Path $updatePath -Method POST -Body $update.Replace("id=$id", "i
 Invoke-Request -Path $updatePath -Method POST -Body $update -Headers $sessionProof -Status 303 | Out-Null
 $story = Invoke-Request -Path "/posts/public-story"
 if (!$story.Body.Contains("Published story") -or !$story.Body.Contains("&lt;script&gt;") -or $story.Body.Contains("<script>alert(1)</script>")) { throw "Published text was missing or not escaped" }
+$public = Invoke-Request -Path "/posts"
+if (!$public.Body.Contains("Published story") -or !$public.Body.Contains('href="/posts/public-story"')) {
+  throw "Published story did not appear on the public list"
+}
 Stop-Fixture
 Start-Fixture
 $story = Invoke-Request -Path "/posts/public-story"
@@ -74,9 +78,19 @@ $conflict = Invoke-Request -Path $updatePath -Method POST -Body $update.Replace(
 if (!$conflict.Body.Contains("This URL slug is already in use.")) { throw "Duplicate update lost field feedback" }
 Invoke-Request -Path "/posts/public-story" | Out-Null
 Invoke-Request -Path $updatePath -Method POST -Body $update.Replace("status=published", "status=draft") -Headers $sessionProof -Status 303 | Out-Null
-Invoke-Request -Path "/posts/public-story" -Status 404 | Out-Null
+$hidden = Invoke-Request -Path "/posts/public-story" -Status 404
+if ($hidden.Body.Contains("Published story") -or $hidden.Body.Contains("Next line")) {
+  throw "Public 404 disclosed content from the returned draft"
+}
 $public = Invoke-Request -Path "/posts"
-if ($public.Body.Contains("Published story") -or $public.Body.Contains("Next line")) { throw "Unpublished content remained public" }
+if ($public.Body.Contains("Published story") -or $public.Body.Contains("Next line") -or
+    $public.Body.Contains('href="/posts/public-story"')) {
+  throw "Unpublished content remained on the public list"
+}
+$private = Invoke-Request -Path "/admin/posts/$id/edit" -Headers @{ Cookie = $cookie }
+if (!$private.Body.Contains("Published story") -or !$private.Body.Contains("Next line")) {
+  throw "Returning to draft lost stored content for the editor"
+}
 $count = & $python.Source -c 'import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);print(d.execute("select count(*) from legura_posts").fetchone()[0]);d.close()' $db
 if ($LASTEXITCODE -ne 0 -or $count -ne "2") { throw "Rejected writes changed the stored post set" }
 
@@ -184,4 +198,4 @@ if ($LASTEXITCODE -ne 0 -or !$revocablePostId) { throw "Reused slug did not pers
 $draftDeletePath = "/__axonyx/action?path=%2Fadmin%2Fposts%2F$otherId%2Fdelete&name=DeletePost"
 Invoke-Request -Path $trashPath -Method POST -Body "id=$otherId" -Headers $sessionProof -Status 303 | Out-Null
 Invoke-Request -Path $draftDeletePath -Method POST -Body "id=$otherId&confirmSlug=second-draft" -Headers $sessionProof -Status 303 | Out-Null
-Write-Host "Legura posts HTTP passed: auth/CSRF, create/edit/publish, escaped text, confirmed deletion, repeat-delete rejection and restart persistence."
+Write-Host "Legura posts HTTP passed: auth/CSRF, create/edit, public publish/draft visibility, escaped text, confirmed deletion, repeat-delete rejection and restart persistence."
