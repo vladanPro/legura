@@ -131,6 +131,44 @@ async function checkAdminFrame() {
   }
 }
 
+async function checkFixedAdminSidebar() {
+  const returnPath = new URL(page.url()).pathname + new URL(page.url()).search;
+  await navigate(page, '/admin/settings');
+  const shell = page.locator('.legura-admin-shell');
+  const sidebar = shell.locator(':scope > .ax-layout-sidebar');
+  const content = shell.locator('.legura-admin-content');
+  const viewport = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1280, height: 480 });
+    const shellTop = await shell.evaluate(node => node.getBoundingClientRect().top + scrollY);
+    const rail = await sidebar.boundingBox();
+    assert.equal(await sidebar.evaluate(node => getComputedStyle(node).position), 'fixed');
+    assert.ok(rail && rail.x === 0 && rail.y === 0 && rail.height === 480, 'Desktop sidebar must fill the left viewport edge');
+    assert.ok((await content.boundingBox()).x >= rail.width, 'Sidebar overlaps main content');
+    assert.ok((await page.locator('.legura-header').boundingBox()).x >= rail.width, 'Sidebar overlaps the backoffice header');
+    await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), shellTop + 60);
+    const contentTop = await content.evaluate(node => node.getBoundingClientRect().top);
+    await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), shellTop + 180);
+    const scrolledContentTop = await content.evaluate(node => node.getBoundingClientRect().top);
+    assert.ok(scrolledContentTop < contentTop - 40,
+      `Expected the settings content to scroll: ${contentTop} -> ${scrolledContentTop}`);
+    assert.deepEqual(await sidebar.boundingBox(), rail, 'Desktop sidebar moved with the page');
+    assert.ok(await sidebar.evaluate(node => {
+      node.scrollTop = node.scrollHeight;
+      const profile = node.querySelector('a[href="/admin/profile"]')?.getBoundingClientRect();
+      const bounds = node.getBoundingClientRect();
+      return node.scrollTop > 0 && profile && profile.bottom <= bounds.bottom;
+    }), 'Lower sidebar links are not reachable on a short desktop');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await sidebar.evaluate(node => getComputedStyle(node).position), 'static');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile settings page has horizontal overflow');
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+  await navigate(page, returnPath);
+}
+
 async function checkPostsTable(title) {
   const table = page.getByRole('table', { name: 'Your posts', exact: true });
   assert.equal(await table.count(), 1);
@@ -364,6 +402,7 @@ async function checkPostListing() {
   }
   await navigate(page, '/admin/posts?q=Listing&status=all');
   await checkAdminFrame();
+  await checkFixedAdminSidebar();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Search controls overflow');
