@@ -21,7 +21,7 @@
 .legura-editorial-nav a { font-size: 0.95rem; font-weight: 600; }
 .legura-public > .ax-container { display: flex; flex-direction: column; min-block-size: 100vh; }
 .legura-public .legura-main { inline-size: 100%; }
-.legura-public-footer { margin-block-start: auto; border-block-start: 1px solid var(--ax-border, currentColor); }
+.legura-public > .ax-container > .legura-public-footer { margin-block-start: auto; border-block-start: 1px solid var(--ax-border, currentColor); }
 .legura-public-footer__main { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; padding-block: 1.25rem; }
 .legura-public-footer__site { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .legura-public-footer__credit { border-block-start: 1px solid var(--ax-border, currentColor); padding-block: 0.75rem; font-size: 0.875rem; }
