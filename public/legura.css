@@ -25,8 +25,8 @@
 .legura-public-footer__main { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; padding-block: 1.25rem; }
 .legura-public-footer__site { min-width: 0; max-width: 100%; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .legura-public-footer__site img { width: 1.75rem; height: 1.75rem; object-fit: contain; }
-.legura-public-footer__credit { border-block-start: 1px solid var(--ax-border, currentColor); padding-block: 0.75rem; font-size: 0.875rem; }
-.legura-public-footer__credit a { color: var(--ax-text-muted); text-underline-offset: 0.2em; }
+.legura-public-footer__credit { border-block-start: 1px solid var(--ax-border, currentColor); padding-block: 0.75rem; color: var(--ax-text-muted); font-size: 0.875rem; text-align: end; }
+.legura-public-footer__credit a { color: inherit; text-underline-offset: 0.2em; }
 .legura-public-footer a:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 3px; }
 .legura-home-post { margin-block-start: 2rem; border-block-start: 1px solid var(--ax-border, currentColor); padding-block-start: 1.5rem; }
 .legura-navigation-item { margin-block-start: 1.5rem; }

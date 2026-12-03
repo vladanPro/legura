@@ -18,7 +18,8 @@ component PublicFooter(siteTitle = "Legura", icon = "/legura-mark.svg", hasMenu 
         </If>
       </div>
       <div class="legura-public-footer__credit">
-        <a href="https://axonyx.dev/">Assembled with Axonyx</a>
+        {"Assembled with "}
+        <a href="https://axonyx.dev/">Axonyx</a>
       </div>
     </footer>
   }
