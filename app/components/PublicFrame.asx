@@ -31,6 +31,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
                 items={headerItems}
                 label={t("public.nav.main", locale)}
                 suffix={suffix}
+                locale={locale}
               />
             </If>
             <If when={switcher}>
@@ -46,6 +47,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
                 items={footerItems}
                 label={t("public.nav.footer", locale)}
                 suffix={suffix}
+                locale={locale}
               />
             </footer>
           </If>
@@ -82,6 +84,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
                 items={headerItems}
                 label={t("public.nav.main", locale)}
                 suffix={suffix}
+                locale={locale}
               />
             </If>
             <If when={switcher}>
@@ -97,6 +100,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
                 items={footerItems}
                 label={t("public.nav.footer", locale)}
                 suffix={suffix}
+                locale={locale}
               />
             </footer>
           </If>

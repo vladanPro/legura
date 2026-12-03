@@ -110,6 +110,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261122000000_021_public_theme_bundles/up.sql"),
         include_str!("../db/migrations/20261122000000_021_public_theme_bundles/down.sql"),
     ),
+    (
+        "20261203000000_022",
+        include_str!("../db/migrations/20261203000000_022_site_starter/up.sql"),
+        include_str!("../db/migrations/20261203000000_022_site_starter/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -148,6 +153,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261118000000_019" => "account_status",
                 "20261119000000_020" => "post_categories",
                 "20261122000000_021" => "public_theme_bundles",
+                "20261203000000_022" => "site_starter",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -287,6 +293,12 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
             |row| row.get(0),
         )?;
         ensure!(valid, "invalid public interface language preferences");
+    }
+    if count >= 22 {
+        connection.prepare("SELECT starter FROM legura_installation LIMIT 0")?;
+        connection
+            .prepare("SELECT menu_id, target, position, visible FROM legura_menu_routes LIMIT 0")?;
+        connection.prepare("SELECT menu_id, entry_id, kind, title, status, href, position, visible FROM legura_navigation_entries LIMIT 0")?;
     }
     Ok(count)
 }
@@ -477,6 +489,55 @@ fn validate_recovery_schema(connection: &Connection, require_current: bool) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starter_migration_does_not_seed_an_existing_site() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        let (starter, previous) = MIGRATIONS.split_last().expect("starter migration");
+        for (_, up, _) in previous {
+            db.execute_batch(up)?;
+        }
+        db.execute_batch(
+            "INSERT INTO legura_users (id, email, role) VALUES ('owner', 'owner@example.test', 'admin');
+             INSERT INTO legura_installation (id, site_name, admin_id) VALUES (1, 'Existing site', 'owner');
+             INSERT INTO legura_pages (id, title, slug, body, status) VALUES ('existing', 'Existing', 'about', 'Original text', 'published');
+             INSERT INTO legura_menus (id, name) VALUES ('original', 'Main menu');
+             UPDATE legura_menu_locations SET menu_id = 'original' WHERE location = 'header';",
+        )?;
+        db.execute_batch(starter.1)?;
+        assert_eq!(
+            db.query_row(
+                "SELECT site_name, starter FROM legura_installation",
+                [],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            )?,
+            ("Existing site".into(), "blank".into())
+        );
+        assert_eq!(
+            db.query_row(
+                "SELECT body FROM legura_pages WHERE slug = 'about'",
+                [],
+                |row| row.get::<_, String>(0)
+            )?,
+            "Original text"
+        );
+        assert_eq!(
+            db.query_row(
+                "SELECT menu_id FROM legura_menu_locations WHERE location = 'header'",
+                [],
+                |row| row.get::<_, String>(0)
+            )?,
+            "original"
+        );
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM legura_menu_routes", [], |row| row
+                .get::<_, usize>(
+                0
+            ))?,
+            0
+        );
+        Ok(())
+    }
 
     #[test]
     fn theme_bundle_migration_preserves_settings_and_historical_schema() -> Result<()> {

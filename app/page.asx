@@ -1,4 +1,3 @@
-import { Card } from "@axonyx/ui/foundry/Card"
 import { Copy } from "@axonyx/ui/foundry/Copy"
 import { PublicFrame } from "@/components/PublicFrame"
 
@@ -26,15 +25,16 @@ page Home() {
       tagline={identity.tagline}
       icon={identity.icon}
     >
-      <Card title={translate("public.welcome")}>
-        <Copy>{translate("public.welcome.hint")}</Copy>
-        <nav class="legura-links">
-          <a href={"/posts" + language.suffix}>{translate("public.posts")}</a>
-          <a href="/setup">{translate("public.setup")}</a>
-          <a href="/login">{translate("public.login")}</a>
-          <a href="/admin">{translate("public.admin")}</a>
-        </nav>
-      </Card>
+      <section aria-labelledby="legura-home-title">
+        <h1 id="legura-home-title">{identity.title}</h1>
+        <If when={identity.tagline == ""}>
+          <Copy>{translate("public.home.intro")}</Copy>
+        </If>
+        <If when={identity.tagline != ""}>
+          <Copy>{identity.tagline}</Copy>
+        </If>
+        <a class="legura-overview-link" href={"/posts" + language.suffix}>{translate("public.posts")}</a>
+      </section>
     </PublicFrame>
   }
 }

@@ -240,9 +240,13 @@ def verify_public_interface(admin):
 
 
 def public_menu(client, label, route="/"):
+    return [href for href in public_menu_links(client, label, route) if href.startswith(b"/pages/")]
+
+
+def public_menu_links(client, label, route="/"):
     page, _ = client.request(route, 200)
     nav = re.search(rb'<nav[^>]*aria-label="' + label + rb'"[^>]*>(.*?)</nav>', page, re.S)
-    return re.findall(rb'href="(/pages/[^" ]+)"', nav[1]) if nav else []
+    return re.findall(rb'href="([^" ]+)"', nav[1]) if nav else []
 
 
 def verify_navigation(admin):
@@ -330,7 +334,65 @@ def verify_navigation_persistence(guest):
     assert public_menu(guest, b"Footer navigation", "/posts") == [b"/pages/o-nama"]
 
 
+def verify_basic_site(admin):
+    guest = Client()
+    route = "/admin/navigation"
+    header = b"Public navigation"
+    home, about, blog = b"/", b"/pages/about", b"/posts"
+    assert public_menu_links(guest, header) == [home, about, blog]
+    page, _ = guest.request("/", 200)
+    assert b"Basic site proof" in page
+    assert all(b'href="' + path + b'"' not in page for path in (b"/setup", b"/login", b"/admin"))
+    assert b"Nothing published yet" in guest.request("/posts", 200)[0]
+    guest.request("/pages/about", 200)
+    admin.action("/admin/appearance", "SelectPublicTheme", fields={"theme": "legura"})
+    assert public_menu_links(guest, header) == [home, about, blog]
+
+    settings, _ = admin.request(route, 200)
+    match = re.search(rb'<option[^>]*value="([0-9a-f-]{36})"[^>]*>\s*Main menu\s*</option>', settings)
+    assert match, "Starter menu is not editable from Navigation"
+    fields = {"menu_id": match[1].decode(), "target": "blog"}
+    guest.action(route, "UpdateMenuRoute", 403, fields={**fields, "position": 5, "visible": 1})
+    admin.action(route, "UpdateMenuRoute", fields={**fields, "position": 5, "visible": 0})
+    assert public_menu_links(guest, header) == [home, about]
+    admin.action(route, "UpdateMenuRoute", fields={**fields, "position": 5, "visible": 1})
+    assert public_menu_links(guest, header) == [blog, home, about]
+    admin.action(route, "RemoveMenuRoute", fields=fields)
+    assert public_menu_links(guest, header) == [home, about]
+    admin.action(route, "AddMenuRoute", fields={**fields, "position": 30})
+    assert public_menu_links(guest, header) == [home, about, blog]
+
+    pages, _ = admin.request("/admin/pages", 200)
+    match = re.search(rb'/admin/pages/([0-9a-f-]{36})/edit', pages)
+    assert match, "About is not an editable page"
+    admin.action("/admin/pages", "TrashPage", fields={"id": match[1].decode()})
+    guest.request("/pages/about", 404)
+    assert public_menu_links(guest, header) == [home, blog]
+
+
+def smoke_basic_site(archive, root):
+    package = root / "starter-package"
+    unpack(archive, package)
+    maintenance(package, "verify-package", package)
+    data = package / "data"
+    data.mkdir(mode=0o700)
+    maintenance(package, "init", data / "legura.db")
+    maintenance(package, "config-local", package)
+    values = dict(line.split("=", 1) for line in (package / ".env").read_text().splitlines())
+    fields = {"siteName": "Basic site proof", "email": EMAIL, "password": PASSWORD,
+              "setupToken": values["AX_SECRET_SETUP_TOKEN"], "starter": "basic"}
+    with server(package):
+        admin = Client()
+        form, _ = admin.request("/setup", 200)
+        assert b'A basic website' in form and b'A blank site' in form
+        admin.action("/setup", "Install", 422, fields={**fields, "starter": "unknown"})
+        admin.action("/setup", "Install", fields=fields)
+        admin.action("/setup", "Install", 403, fields=fields)
+        verify_basic_site(admin)
+
+
 def smoke(archive, root):
+    smoke_basic_site(archive, root)
     original = root / "package"
     candidate = root / "recovered-package"
     unpack(archive, original)
@@ -360,10 +422,11 @@ def smoke(archive, root):
         client.request("/setup", 200)
         client.action("/setup", "Install", fields={
             "siteName": "Native download candidate", "email": EMAIL, "password": PASSWORD,
-            "setupToken": values["AX_SECRET_SETUP_TOKEN"],
+            "setupToken": values["AX_SECRET_SETUP_TOKEN"], "starter": "blank",
         })
         client.request("/admin", 200)
         client.request("/setup", 403)
+        Client().request("/pages/about", 404)
         verify_pages(client)
         verify_navigation(client)
         client.action("/admin/posts/new", "CreatePost", fields={

@@ -24,6 +24,12 @@ The isolated compiled setup/auth smoke covers setup races, CSRF, sessions and
 authorization. The following paragraphs record earlier implementation steps;
 current dependency pins live in `Cargo.toml` and `.github/workflows/ci.yml`.
 
+On the development branch, new installations can start with a basic website
+or a blank site. The basic website creates an editable About page and a Home,
+About, and Blog header menu, without sample posts. You can change the menu in
+**Administration > Navigation**. Upgrading an installation does not seed or
+replace its content or menus.
+
 Pages V0 adds standalone plain-text pages under **Administration > Pages**.
 Create a draft, preview the saved content privately, then publish it under
 `/pages/` (for example, `/pages/o-nama`). Slugs are fixed after creation. Setting the

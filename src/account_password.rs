@@ -113,7 +113,7 @@ mod tests {
         db.execute_batch(
             "INSERT INTO legura_users (id,email,role) VALUES
                ('owner','owner@example.test','admin'), ('editor','editor@example.test','editor');
-             INSERT INTO legura_installation VALUES (1,'Site','owner');
+             INSERT INTO legura_installation (id, site_name, admin_id) VALUES (1,'Site','owner');
              INSERT INTO ax_sessions VALUES ('old','owner','{}',1,1,10);
              INSERT INTO ax_sessions VALUES ('other','editor','{}',1,1,10);",
         )

@@ -20,7 +20,7 @@ fn role_migration_preserves_owner_credentials_and_post_attribution() {
         db.execute_batch(
             "INSERT INTO legura_users VALUES ('owner','owner@example.test','admin');
              INSERT INTO legura_credentials VALUES ('owner','owner@example.test','fixture');
-             INSERT INTO legura_installation VALUES (1,'Test site','owner');
+             INSERT INTO legura_installation (id, site_name, admin_id) VALUES (1,'Test site','owner');
              INSERT INTO legura_posts (id,title,slug,body,created_by) VALUES ('post','Title','title','Body','owner');",
         )
         .unwrap();
