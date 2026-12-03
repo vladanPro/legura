@@ -25,10 +25,10 @@ authorization. The following paragraphs record earlier implementation steps;
 current dependency pins live in `Cargo.toml` and `.github/workflows/ci.yml`.
 
 On the development branch, new installations can start with a basic website
-or a blank site. The basic website creates an editable About page and a Home,
-About, and Blog header menu, and a removable welcome post. You can change the menu in
-**Administration > Navigation**. Upgrading an installation does not seed or
-replace its content or menus.
+or a blank site. The basic website creates an editable About page, a removable
+welcome post, a Home, About, and Blog header menu, and a separate About and Blog
+footer menu. You can change either menu in **Administration > Navigation**.
+Upgrading an installation does not seed or replace its content or menus.
 
 Pages V0 adds standalone plain-text pages under **Administration > Pages**.
 Create a draft, preview the saved content privately, then publish it under

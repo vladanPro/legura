@@ -30,12 +30,16 @@ BEGIN
     '00000000-0000-4000-8000-000000000001', 'About', 'about',
     'Welcome! This is the About page. Edit it to tell visitors who you are and what this site is about.', 'published'
   );
-  INSERT INTO legura_menus (id, name) VALUES ('00000000-0000-4000-8000-000000000002', 'Main menu');
-  INSERT INTO legura_menu_items (menu_id, page_id, position) VALUES (
-    '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 20
-  );
+  INSERT INTO legura_menus (id, name) VALUES
+    ('00000000-0000-4000-8000-000000000002', 'Main menu'),
+    ('00000000-0000-4000-8000-000000000004', 'Footer menu');
+  INSERT INTO legura_menu_items (menu_id, page_id, position) VALUES
+    ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 20),
+    ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001', 10);
   INSERT INTO legura_menu_routes (menu_id, target, position) VALUES
     ('00000000-0000-4000-8000-000000000002', 'home', 10),
-    ('00000000-0000-4000-8000-000000000002', 'blog', 30);
+    ('00000000-0000-4000-8000-000000000002', 'blog', 30),
+    ('00000000-0000-4000-8000-000000000004', 'blog', 20);
   UPDATE legura_menu_locations SET menu_id = '00000000-0000-4000-8000-000000000002' WHERE location = 'header';
+  UPDATE legura_menu_locations SET menu_id = '00000000-0000-4000-8000-000000000004' WHERE location = 'footer';
 END;

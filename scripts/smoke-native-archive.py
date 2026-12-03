@@ -344,7 +344,8 @@ def verify_basic_site(admin):
     assert b"Basic site proof" in page
     assert page.count(b'<footer class="legura-public-footer">') == 1
     assert re.search(rb'<a href="https://axonyx\.dev/">\s*Assembled with Axonyx\s*</a>', page)
-    assert not public_menu_links(guest, b"Footer navigation")
+    assert re.search(rb'<footer[^>]*>.*?<img[^>]*src="/legura-mark\.svg"', page, re.S)
+    assert public_menu_links(guest, b"Footer navigation") == [about, blog]
     assert all(b'href="' + path + b'"' not in page for path in (b"/setup", b"/login", b"/admin"))
     assert b"Hello world!" in page and b"Welcome to Legura!" in page
     assert b'href="/posts/hello-world"' in page
@@ -372,6 +373,7 @@ def verify_basic_site(admin):
     guest.action(route, "UpdateMenuRoute", 403, fields={**fields, "position": 5, "visible": 1})
     admin.action(route, "UpdateMenuRoute", fields={**fields, "position": 5, "visible": 0})
     assert public_menu_links(guest, header) == [home, about]
+    assert public_menu_links(guest, b"Footer navigation") == [about, blog]
     admin.action(route, "UpdateMenuRoute", fields={**fields, "position": 5, "visible": 1})
     assert public_menu_links(guest, header) == [blog, home, about]
     admin.action(route, "RemoveMenuRoute", fields=fields)
@@ -385,6 +387,7 @@ def verify_basic_site(admin):
     admin.action("/admin/pages", "TrashPage", fields={"id": match[1].decode()})
     guest.request("/pages/about", 404)
     assert public_menu_links(guest, header) == [home, blog]
+    assert public_menu_links(guest, b"Footer navigation") == [blog]
 
 
 def smoke_basic_site(archive, root):

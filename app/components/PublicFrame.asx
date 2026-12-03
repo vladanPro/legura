@@ -44,6 +44,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
           </div>
           <PublicFooter
             siteTitle={siteTitle}
+            icon={icon}
             hasMenu={hasFooter}
             items={footerItems}
             suffix={suffix}
@@ -94,6 +95,7 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
           </div>
           <PublicFooter
             siteTitle={siteTitle}
+            icon={icon}
             hasMenu={hasFooter}
             items={footerItems}
             suffix={suffix}

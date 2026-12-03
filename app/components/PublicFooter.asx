@@ -1,10 +1,13 @@
 import { PublicMenu } from "@/components/PublicMenu"
 
-component PublicFooter(siteTitle = "Legura", hasMenu = false, items = [], suffix = "", locale = "en") {
+component PublicFooter(siteTitle = "Legura", icon = "/legura-mark.svg", hasMenu = false, items = [], suffix = "", locale = "en") {
   return ASX {
     <footer class="legura-public-footer">
       <div class="legura-public-footer__main">
-        <a class="legura-public-footer__site" href={"/" + suffix}>{siteTitle}</a>
+        <a class="legura-brand legura-public-footer__site" href={"/" + suffix}>
+          <img src={icon} alt="" width="28" height="28" />
+          <span>{siteTitle}</span>
+        </a>
         <If when={hasMenu}>
           <PublicMenu
             items={items}
