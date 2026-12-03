@@ -434,6 +434,7 @@ try {
   await page.getByLabel("Administrator email", { exact: true }).fill("editor@example.com");
   await page.getByLabel("Password", { exact: true }).fill(`fixture-password-${randomUUID()}`);
   await page.getByLabel("Setup token", { exact: true }).fill(setupToken);
+  await page.getByLabel("Start with", { exact: true }).selectOption("blank");
   await submit("Create installation", "/admin");
   await checkOverview(0, 0, 0);
   assert.equal(await page.locator('.legura-app').count(), 1);

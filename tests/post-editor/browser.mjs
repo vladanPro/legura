@@ -106,6 +106,7 @@ try {
   await page.getByLabel('Administrator email', { exact: true }).fill('posts@example.com');
   await page.getByLabel('Password', { exact: true }).fill('Post-editor-1-' + randomUUID());
   await page.getByLabel('Setup token', { exact: true }).fill(process.env.AX_SECRET_SETUP_TOKEN);
+  await page.getByLabel('Start with', { exact: true }).selectOption('blank');
   await page.getByRole('button', { name: 'Create installation', exact: true }).click();
   await page.waitForURL(baseUrl + '/admin');
   await page.goto(baseUrl + '/admin/posts/new');
@@ -135,7 +136,7 @@ try {
     await page.getByLabel('Title', { exact: true }).fill('Rich post');
     await page.getByRole('button', { name: 'Create post', exact: true }).click();
     await page.waitForURL(baseUrl + '/admin/posts');
-    await page.locator('a[href^="/admin/posts/"][href$="/edit"]').first().click();
+    await page.getByRole('link', { name: 'Edit post: Rich post', exact: true }).click();
     await page.waitForURL(/\/admin\/posts\/[^/]+\/edit$/);
     richId = new URL(page.url()).pathname.split('/')[3];
     await page.waitForFunction(() => document.querySelector('[data-editor-preview]').contentEditable === 'true');

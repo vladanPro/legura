@@ -21,6 +21,7 @@ try {
   await page.getByLabel('Administrator email', { exact: true }).fill('editor@example.com');
   await page.getByLabel('Password', { exact: true }).fill(`Editor-fixture-1-${randomUUID()}`);
   await page.getByLabel('Setup token', { exact: true }).fill(process.env.AX_SECRET_SETUP_TOKEN);
+  await page.getByLabel('Start with', { exact: true }).selectOption('blank');
   await page.getByRole('button', { name: 'Create installation', exact: true }).click();
   await page.waitForURL(`${baseUrl}/admin`);
   const editUrl = `${baseUrl}/admin/content-editor/edit?slug=editor-proof`;
