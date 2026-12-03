@@ -66,9 +66,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "axonyx-core"
-version = "0.8.6"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1767b9425fda1585c2a68ea5565d4dba07560985c7ed212ba682f9d42e44c2f5"
+checksum = "4ef416f604859d046de15d09e6f6b52831dbf84bb7a3fbd64913d75f7fb0c001"
 dependencies = [
  "axonyx-macros",
  "proc-macro2",
@@ -90,9 +90,9 @@ dependencies = [
 
 [[package]]
 name = "axonyx-runtime"
-version = "0.8.7"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d482fa9f2d755aaa13f83f801edd7bcc286a1d2e955d7e3d52794e7602b9913b"
+checksum = "87580a82ae6248f89ba673800df13c8591f0105cf556bef99cec31e76e666d19"
 dependencies = [
  "argon2",
  "axonyx-core",
