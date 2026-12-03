@@ -363,9 +363,15 @@ def verify_basic_site(admin):
     page, _ = guest.request("/", 200)
     assert b"The newest public story." in page and b"Hello world!" not in page
     guest.request("/pages/about", 200)
-    admin.action("/admin/appearance", "SelectPublicTheme", fields={"theme": "legura"})
-    assert public_menu_links(guest, header) == [home, about, blog]
-    assert re.search(credit, guest.request("/posts", 200)[0])
+    for theme in ("default", "editorial", "legura"):
+        admin.action("/admin/appearance", "SelectPublicTheme", fields={"theme": theme})
+        themed_page, _ = guest.request("/posts", 200)
+        assert f'data-legura-public-theme="{theme}"'.encode() in themed_page
+        assert themed_page.count(b'<footer class="legura-public-footer">') == 1
+        assert re.search(rb'<footer[^>]*>.*?<img[^>]*src="/legura-mark\.svg"', themed_page, re.S)
+        assert re.search(credit, themed_page), theme
+        assert public_menu_links(guest, header) == [home, about, blog], theme
+        assert public_menu_links(guest, b"Footer navigation") == [about, blog], theme
 
     settings, _ = admin.request(route, 200)
     match = re.search(rb'<option[^>]*value="([0-9a-f-]{36})"[^>]*>\s*Main menu\s*</option>', settings)
