@@ -1,0 +1,34 @@
+name: Legura Pilot 2 Linux Upgrade QA
+
+on:
+  push:
+    branches: [qa/pilot2-linux-upgrade]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ARCHIVE: legura-0.0.6-x86_64-unknown-linux-gnu.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify the exact release and candidate archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download v0.0.6-pilot.1 -R "$GITHUB_REPOSITORY" -p "$ARCHIVE" -D prior-download
+          gh run download 46743008700 -R "$GITHUB_REPOSITORY" -n legura-linux-x64-candidate -D candidate-download
+          sha256sum --check <<EOF
+          40702a9750e2d33dd04e83709e084d9457c4cab50b4618fdb1e454ccd0076f95  prior-download/$ARCHIVE
+          31aaab1ac3d9b01b67fdaa578abf63d71abc358ada7739defc803e06b6bf0450  candidate-download/$ARCHIVE
+          EOF
+          mkdir prior candidate
+          tar -xzf "prior-download/$ARCHIVE" -C prior
+          tar -xzf "candidate-download/$ARCHIVE" -C candidate
+      - name: Rehearse a same-schema upgrade on a disposable installation
+        run: python3 -B scripts/smoke-schema-upgrade.py "$RUNNER_TEMP/prior" "$RUNNER_TEMP/candidate" --runtime-refresh
