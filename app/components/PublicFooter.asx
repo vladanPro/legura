@@ -1,0 +1,22 @@
+import { PublicMenu } from "@/components/PublicMenu"
+
+component PublicFooter(siteTitle = "Legura", hasMenu = false, items = [], suffix = "", locale = "en") {
+  return ASX {
+    <footer class="legura-public-footer">
+      <div class="legura-public-footer__main">
+        <a class="legura-public-footer__site" href={"/" + suffix}>{siteTitle}</a>
+        <If when={hasMenu}>
+          <PublicMenu
+            items={items}
+            label={t("public.nav.footer", locale)}
+            suffix={suffix}
+            locale={locale}
+          />
+        </If>
+      </div>
+      <div class="legura-public-footer__credit">
+        <a href="https://axonyx.dev/">Assembled with Axonyx</a>
+      </div>
+    </footer>
+  }
+}

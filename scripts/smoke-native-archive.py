@@ -342,11 +342,15 @@ def verify_basic_site(admin):
     assert public_menu_links(guest, header) == [home, about, blog]
     page, _ = guest.request("/", 200)
     assert b"Basic site proof" in page
+    assert page.count(b'<footer class="legura-public-footer">') == 1
+    assert re.search(rb'<a href="https://axonyx\.dev/">\s*Assembled with Axonyx\s*</a>', page)
+    assert not public_menu_links(guest, b"Footer navigation")
     assert all(b'href="' + path + b'"' not in page for path in (b"/setup", b"/login", b"/admin"))
     assert b"Nothing published yet" in guest.request("/posts", 200)[0]
     guest.request("/pages/about", 200)
     admin.action("/admin/appearance", "SelectPublicTheme", fields={"theme": "legura"})
     assert public_menu_links(guest, header) == [home, about, blog]
+    assert b"Assembled with Axonyx" in guest.request("/posts", 200)[0]
 
     settings, _ = admin.request(route, 200)
     match = re.search(rb'<option[^>]*value="([0-9a-f-]{36})"[^>]*>\s*Main menu\s*</option>', settings)

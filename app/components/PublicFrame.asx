@@ -1,4 +1,5 @@
 import { Container } from "@axonyx/ui/foundry/Container"
+import { PublicFooter } from "@/components/PublicFooter"
 import { PublicMenu } from "@/components/PublicMenu"
 import { SiteLanguageSwitcher } from "@/components/SiteLanguageSwitcher"
 
@@ -41,16 +42,13 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
           <div class="legura-main" id="main-content" tabindex="-1">
             <Slot />
           </div>
-          <If when={hasFooter}>
-            <footer class="legura-public-footer">
-              <PublicMenu
-                items={footerItems}
-                label={t("public.nav.footer", locale)}
-                suffix={suffix}
-                locale={locale}
-              />
-            </footer>
-          </If>
+          <PublicFooter
+            siteTitle={siteTitle}
+            hasMenu={hasFooter}
+            items={footerItems}
+            suffix={suffix}
+            locale={locale}
+          />
         </Container>
       </div>
     </If>
@@ -94,16 +92,13 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
           <div class="legura-main" id="main-content" tabindex="-1">
             <Slot />
           </div>
-          <If when={hasFooter}>
-            <footer class="legura-public-footer">
-              <PublicMenu
-                items={footerItems}
-                label={t("public.nav.footer", locale)}
-                suffix={suffix}
-                locale={locale}
-              />
-            </footer>
-          </If>
+          <PublicFooter
+            siteTitle={siteTitle}
+            hasMenu={hasFooter}
+            items={footerItems}
+            suffix={suffix}
+            locale={locale}
+          />
         </Container>
       </div>
     </If>
