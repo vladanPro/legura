@@ -54,3 +54,31 @@ action RemoveMenuItem(menu_id: String, page_id: String) {
   db.legura_menu_items.where({ menu_id: input.menu_id, page_id: input.page_id }).delete()
   return redirect("/admin/navigation")
 }
+
+action AddMenuRoute(menu_id: String, target: String, position: Int) {
+  data administrator = loadAdministrator()
+  data menu = db.legura_menus.where({ id: input.menu_id }).first()
+  require menu else notFound()
+  require input.target == "home" || input.target == "blog" else invalid({ target: "Choose Home or Blog." })
+  require input.position >= 1 && input.position <= 10000 else invalid({ position: "Enter a position from 1 to 10000." })
+  data existing = db.legura_menu_routes.where({ menu_id: input.menu_id, target: input.target }).first()
+  require existing == null else invalid({ target: "This link is already in the menu." })
+  db.legura_menu_routes.insert({ menu_id: input.menu_id, target: input.target, position: input.position })
+  return redirect("/admin/navigation?menu=" + input.menu_id)
+}
+
+action UpdateMenuRoute(menu_id: String, target: String, position: Int, visible: Int) {
+  data administrator = loadAdministrator()
+  require input.position >= 1 && input.position <= 10000 else invalid({ position: "Enter a position from 1 to 10000." })
+  require input.visible == 0 || input.visible == 1 else invalid({ visible: "Choose visible or hidden." })
+  data item = db.legura_menu_routes.where({ menu_id: input.menu_id, target: input.target }).first()
+  require item else notFound()
+  db.legura_menu_routes.where({ menu_id: input.menu_id, target: input.target }).update({ position: input.position, visible: input.visible })
+  return redirect("/admin/navigation?menu=" + input.menu_id)
+}
+
+action RemoveMenuRoute(menu_id: String, target: String) {
+  data administrator = loadAdministrator()
+  db.legura_menu_routes.where({ menu_id: input.menu_id, target: input.target }).delete()
+  return redirect("/admin/navigation?menu=" + input.menu_id)
+}

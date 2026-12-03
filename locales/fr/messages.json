@@ -1,6 +1,8 @@
 {
   "public.skip": "Aller au contenu",
   "public.home": "Accueil",
+  "public.home.intro": "Bienvenue. Découvrez les derniers articles de ce site.",
+  "public.blog": "Blog",
   "public.stories": "Articles",
   "public.nav.main": "Navigation principale",
   "public.nav.footer": "Navigation de pied de page",

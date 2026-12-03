@@ -104,18 +104,21 @@ export type LeguraInstallationRow {
   id: Int
   site_name: String
   admin_id: String
+  starter: String
 }
 
 export type LeguraInstallationCreateInput {
   id: Optional<Int>
   site_name: String
   admin_id: String
+  starter: Optional<String>
 }
 
 export type LeguraInstallationUpdateInput {
   id: Optional<Int>
   site_name: Optional<String>
   admin_id: Optional<String>
+  starter: Optional<String>
 }
 
 export type LeguraLanguagesRow {
@@ -226,6 +229,27 @@ export type LeguraMenuLocationsUpdateInput {
   menu_id: Optional<String>
 }
 
+export type LeguraMenuRoutesRow {
+  menu_id: String
+  target: String
+  position: Int
+  visible: Int
+}
+
+export type LeguraMenuRoutesCreateInput {
+  menu_id: String
+  target: String
+  position: Int
+  visible: Optional<Int>
+}
+
+export type LeguraMenuRoutesUpdateInput {
+  menu_id: Optional<String>
+  target: Optional<String>
+  position: Optional<Int>
+  visible: Optional<Int>
+}
+
 export type LeguraMenusRow {
   id: String
   name: String
@@ -239,6 +263,17 @@ export type LeguraMenusCreateInput {
 export type LeguraMenusUpdateInput {
   id: Optional<String>
   name: Optional<String>
+}
+
+export type LeguraNavigationEntriesRow {
+  menu_id: Optional<String>
+  entry_id: Optional<String>
+  kind: Optional<String>
+  title: Optional<String>
+  status: Optional<String>
+  href: Optional<String>
+  position: Optional<Int>
+  visible: Optional<Int>
 }
 
 export type LeguraPagesRow {

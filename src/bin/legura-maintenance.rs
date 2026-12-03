@@ -579,7 +579,7 @@ mod tests {
                     )
                     .unwrap();
             }
-            connection.execute_batch("INSERT INTO legura_users (id,email,role) VALUES ('owner','owner@example.test','admin'); INSERT INTO legura_credentials VALUES ('owner','owner@example.test','fixture-hash'); INSERT INTO legura_installation VALUES (1,'Fixture','owner'); INSERT INTO legura_posts(id,title,slug,body,status) VALUES ('post','Published','story','Before deletion','published'); INSERT INTO legura_posts(id,title,slug,body,status) VALUES ('draft','Draft','draft','Private','draft');").unwrap();
+            connection.execute_batch("INSERT INTO legura_users (id,email,role) VALUES ('owner','owner@example.test','admin'); INSERT INTO legura_credentials VALUES ('owner','owner@example.test','fixture-hash'); INSERT INTO legura_installation (id, site_name, admin_id) VALUES (1,'Fixture','owner'); INSERT INTO legura_posts(id,title,slug,body,status) VALUES ('post','Published','story','Before deletion','published'); INSERT INTO legura_posts(id,title,slug,body,status) VALUES ('draft','Draft','draft','Private','draft');").unwrap();
             Self(path)
         }
         fn path(&self, name: &str) -> std::path::PathBuf {

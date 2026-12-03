@@ -1,8 +1,12 @@
-component PublicMenu(items = [], label = "Public navigation", suffix = "") {
+component PublicMenu(items = [], label = "Public navigation", suffix = "", locale = "en") {
   return ASX {
     <nav class="legura-editorial-nav" aria-label={label}>
       <Each items={items} as="entry">
-        <a href={"/pages/" + entry.slug + suffix}>{entry.title}</a>
+        <a href={entry.href + suffix}>
+          <If when={entry.href == "/"}>{t("public.home", locale)}</If>
+          <If when={entry.href == "/posts"}>{t("public.blog", locale)}</If>
+          <If when={entry.href != "/" && entry.href != "/posts"}>{entry.title}</If>
+        </a>
       </Each>
     </nav>
   }

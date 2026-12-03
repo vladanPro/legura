@@ -1,5 +1,5 @@
 export type PublicMenuItem {
-  slug: String
+  href: String
   title: String
 }
 
@@ -13,7 +13,7 @@ export type PublicNavigation {
 
 export query loadPublicNavigation() -> PublicNavigation {
   data assigned = db.query("SELECT CASE WHEN menu_id IS NULL THEN 0 ELSE 1 END AS assigned FROM legura_menu_locations WHERE location = 'header'")
-  data header = db.query("SELECT page.slug, page.title FROM legura_menu_locations AS slot JOIN legura_menu_items AS item ON item.menu_id = slot.menu_id JOIN legura_pages AS page ON page.id = item.page_id WHERE slot.location = 'header' AND item.visible = 1 AND page.status = 'published' ORDER BY item.position, item.page_id")
-  data footer = db.query("SELECT page.slug, page.title FROM legura_menu_locations AS slot JOIN legura_menu_items AS item ON item.menu_id = slot.menu_id JOIN legura_pages AS page ON page.id = item.page_id WHERE slot.location = 'footer' AND item.visible = 1 AND page.status = 'published' ORDER BY item.position, item.page_id")
+  data header = db.query("SELECT item.href, item.title FROM legura_menu_locations AS slot JOIN legura_navigation_entries AS item ON item.menu_id = slot.menu_id WHERE slot.location = 'header' AND item.visible = 1 AND item.status = 'published' ORDER BY item.position, item.kind, item.entry_id")
+  data footer = db.query("SELECT item.href, item.title FROM legura_menu_locations AS slot JOIN legura_navigation_entries AS item ON item.menu_id = slot.menu_id WHERE slot.location = 'footer' AND item.visible = 1 AND item.status = 'published' ORDER BY item.position, item.kind, item.entry_id")
   return { header_assigned: assigned[0]["assigned"], has_header: header.length > 0, has_footer: footer.length > 0, header: header, footer: footer }
 }
