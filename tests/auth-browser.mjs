@@ -195,7 +195,7 @@ try {
   assert.equal(await page.title(), "Legura CMS");
   await page.getByRole("button", { name: "Create installation", exact: true }).waitFor();
   await checkAppearance();
-  await checkForm("Create your first administrator", ["siteName", "email", "password", "setupToken"]);
+  await checkForm("Create your first administrator", ["siteName", "email", "password", "setupToken", "starter"]);
   assert.equal(await page.locator("#password").getAttribute("autocomplete"), "new-password");
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content", exact: true });
@@ -204,7 +204,7 @@ try {
   assert.equal(await skip.evaluate((node) => getComputedStyle(node).clipPath), "none", "Focused skip link is clipped");
   await page.keyboard.press("Enter");
   assert.equal(await page.locator("#main-content").evaluate((node) => node === document.activeElement), true);
-  await checkKeyboardOrder(["siteName", "email", "password", "setupToken"], "Create installation");
+  await checkKeyboardOrder(["siteName", "email", "password", "setupToken", "starter"], "Create installation");
   const beforeMissing = actionRequests;
   await page.keyboard.press("Enter");
   assert.equal(await page.locator("#siteName").evaluate((node) => node === document.activeElement && node.validity.valueMissing), true);
@@ -216,10 +216,13 @@ try {
 
   await page.getByLabel("Site name", { exact: true }).fill("Browser fixture");
   await page.getByLabel("Administrator email", { exact: true }).fill(email);
+  assert.equal(await page.getByLabel("Start with", { exact: true }).inputValue(), "basic");
+  await page.getByLabel("Start with", { exact: true }).selectOption("blank");
   const wrongSetupToken = "wrong-setup-token-fixture";
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Setup token", { exact: true }).fill(wrongSetupToken);
   await submitValidation("Create installation", "setupToken", "Setup token is incorrect.");
+  assert.equal(await page.getByLabel("Start with", { exact: true }).inputValue(), "blank");
   assert.ok(!(await page.content()).includes(wrongSetupToken), "Rejected token was echoed in the form");
   assert.equal(await page.getByLabel("Site name", { exact: true }).inputValue(), "Browser fixture");
   await page.getByLabel("Password", { exact: true }).fill("short");

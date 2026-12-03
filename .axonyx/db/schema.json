@@ -3,7 +3,7 @@
   "driver": "sqlite",
   "transport": "direct",
   "url": "sqlite://data/legura.db",
-  "schema_hash": "sha256:8ff5a462fefedec15a2a06bd41070fac4f71a43d56e01af34ab1ef64227a771a",
+  "schema_hash": "sha256:a29e9f18dff93d446dbff505c70b54c09b4b91c399a0f5d92d71facf6f15bfae",
   "types_path": "app/generated/db.ax",
   "tables": [
     {
@@ -238,6 +238,14 @@
           "nullable": false,
           "primary_key": false,
           "default": null
+        },
+        {
+          "name": "starter",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": false,
+          "primary_key": false,
+          "default": "'blank'"
         }
       ]
     },
@@ -445,6 +453,45 @@
       ]
     },
     {
+      "name": "legura_menu_routes",
+      "kind": "table",
+      "record": "LeguraMenuRoutesRow",
+      "columns": [
+        {
+          "name": "menu_id",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": false,
+          "primary_key": true,
+          "default": null
+        },
+        {
+          "name": "target",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": false,
+          "primary_key": true,
+          "default": null
+        },
+        {
+          "name": "position",
+          "ty": "INTEGER",
+          "ax_type": "Int",
+          "nullable": false,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "visible",
+          "ty": "INTEGER",
+          "ax_type": "Int",
+          "nullable": false,
+          "primary_key": false,
+          "default": "1"
+        }
+      ]
+    },
+    {
       "name": "legura_menus",
       "kind": "table",
       "record": "LeguraMenusRow",
@@ -462,6 +509,77 @@
           "ty": "TEXT",
           "ax_type": "String",
           "nullable": false,
+          "primary_key": false,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "legura_navigation_entries",
+      "kind": "view",
+      "record": "LeguraNavigationEntriesRow",
+      "columns": [
+        {
+          "name": "menu_id",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "entry_id",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "ty": "",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "title",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "status",
+          "ty": "TEXT",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "href",
+          "ty": "",
+          "ax_type": "String",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "position",
+          "ty": "INTEGER",
+          "ax_type": "Int",
+          "nullable": true,
+          "primary_key": false,
+          "default": null
+        },
+        {
+          "name": "visible",
+          "ty": "INTEGER",
+          "ax_type": "Int",
+          "nullable": true,
           "primary_key": false,
           "default": null
         }

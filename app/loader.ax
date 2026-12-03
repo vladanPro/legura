@@ -1,0 +1,9 @@
+export type HomePost {
+  title: String
+  slug: String
+  excerpt: String
+}
+
+export query loadHomePosts() -> HomePost[] {
+  return db.query("SELECT title, slug, CASE WHEN length(body) > 360 THEN substr(body, 1, 360) || '...' ELSE body END AS excerpt FROM legura_posts WHERE status = 'published' AND trashed = 0 ORDER BY created_at DESC, id DESC LIMIT 1")
+}

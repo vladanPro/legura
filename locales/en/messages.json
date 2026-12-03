@@ -16,6 +16,8 @@
   "language.interface.save": "Save interface settings",
   "public.skip": "Skip to content",
   "public.home": "Home",
+  "public.home.intro": "Welcome. Explore the latest posts on this site.",
+  "public.blog": "Blog",
   "public.stories": "Stories",
   "public.nav.main": "Public navigation",
   "public.nav.footer": "Footer navigation",

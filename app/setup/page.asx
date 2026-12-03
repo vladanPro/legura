@@ -10,7 +10,7 @@ page Setup() {
       <form
         method="post"
         action={action Install}
-        data-ax-retain-fields="siteName,email"
+        data-ax-retain-fields="siteName,email,starter"
         class="legura-form"
         aria-labelledby="setup-title"
         aria-describedby="setup-introduction"
@@ -93,6 +93,26 @@ page Setup() {
             data-ax-field-error="setupToken"
             aria-live="polite"
             aria-atomic="true"
+          ></p>
+        </div>
+        <div class="ax-field">
+          <label class="ax-field-label" for="starter">Start with</label>
+          <select
+            class="ax-select"
+            name="starter"
+            id="starter"
+            required
+            aria-describedby="starter-hint starter-error"
+          >
+            <option value="basic">A basic website</option>
+            <option value="blank">A blank site</option>
+          </select>
+          <p id="starter-hint" class="ax-field__hint">A basic website adds an About page, an editable welcome post, and header and footer menus. A blank site adds no pages, posts or menus.</p>
+          <p
+            id="starter-error"
+            class="ax-field__error"
+            data-ax-field-error="starter"
+            aria-live="polite"
           ></p>
         </div>
         <Button type="submit" variant="primary">Create installation</Button>

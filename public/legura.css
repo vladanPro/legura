@@ -19,7 +19,16 @@
 .legura-public[data-legura-public-theme='legura'] .legura-main h1 { font-size: clamp(2.25rem, 5vw, 4rem); line-height: 1.08; }
 .legura-editorial-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; }
 .legura-editorial-nav a { font-size: 0.95rem; font-weight: 600; }
-.legura-public-footer { margin-top: 2rem; padding-block: 1rem; border-top: 1px solid var(--ax-border, currentColor); }
+.legura-public > .ax-container { display: flex; flex-direction: column; min-block-size: 100vh; }
+.legura-public .legura-main { inline-size: 100%; }
+.legura-public > .ax-container > .legura-public-footer { margin-block-start: auto; border-block-start: 1px solid var(--ax-border, currentColor); }
+.legura-public-footer__main { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; padding-block: 1.25rem; }
+.legura-public-footer__site { min-width: 0; max-width: 100%; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.legura-public-footer__site img { width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.legura-public-footer__credit { border-block-start: 1px solid var(--ax-border, currentColor); padding-block: 0.75rem; color: var(--ax-text-muted); font-size: 0.875rem; text-align: end; }
+.legura-public-footer__credit a { color: inherit; text-underline-offset: 0.2em; }
+.legura-public-footer a:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 3px; }
+.legura-home-post { margin-block-start: 2rem; border-block-start: 1px solid var(--ax-border, currentColor); padding-block-start: 1.5rem; }
 .legura-navigation-item { margin-block-start: 1.5rem; }
 .legura-language-switcher { gap: 0.75rem; font-size: 0.875rem; }
 .legura-theme-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
