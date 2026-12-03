@@ -27,6 +27,7 @@
 .legura-public-footer__credit { border-block-start: 1px solid var(--ax-border, currentColor); padding-block: 0.75rem; font-size: 0.875rem; }
 .legura-public-footer__credit a { color: var(--ax-text-muted); text-underline-offset: 0.2em; }
 .legura-public-footer a:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 3px; }
+.legura-home-post { margin-block-start: 2rem; border-block-start: 1px solid var(--ax-border, currentColor); padding-block-start: 1.5rem; }
 .legura-navigation-item { margin-block-start: 1.5rem; }
 .legura-language-switcher { gap: 0.75rem; font-size: 0.875rem; }
 .legura-theme-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }

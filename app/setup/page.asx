@@ -107,7 +107,7 @@ page Setup() {
             <option value="basic">A basic website</option>
             <option value="blank">A blank site</option>
           </select>
-          <p id="starter-hint" class="ax-field__hint">A basic website adds an editable About page and a Home, About and Blog menu. Both options start without posts.</p>
+          <p id="starter-hint" class="ax-field__hint">A basic website adds an About page, a Home, About and Blog menu, and an editable welcome post. A blank site adds no pages or posts.</p>
           <p
             id="starter-error"
             class="ax-field__error"

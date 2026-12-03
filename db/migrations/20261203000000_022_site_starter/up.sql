@@ -21,6 +21,11 @@ CREATE VIEW legura_navigation_entries AS
 CREATE TRIGGER legura_seed_basic_site AFTER INSERT ON legura_installation
 WHEN NEW.starter = 'basic'
 BEGIN
+  INSERT INTO legura_posts (id, title, slug, body, status, created_by) VALUES (
+    '00000000-0000-4000-8000-000000000003', 'Hello world!', 'hello-world',
+    'Welcome to Legura! This is your first post. Edit it to share your own story, or remove it and start fresh.',
+    'published', NEW.admin_id
+  );
   INSERT INTO legura_pages (id, title, slug, body, status) VALUES (
     '00000000-0000-4000-8000-000000000001', 'About', 'about',
     'Welcome! This is the About page. Edit it to tell visitors who you are and what this site is about.', 'published'

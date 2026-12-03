@@ -26,7 +26,7 @@ current dependency pins live in `Cargo.toml` and `.github/workflows/ci.yml`.
 
 On the development branch, new installations can start with a basic website
 or a blank site. The basic website creates an editable About page and a Home,
-About, and Blog header menu, without sample posts. You can change the menu in
+About, and Blog header menu, and a removable welcome post. You can change the menu in
 **Administration > Navigation**. Upgrading an installation does not seed or
 replace its content or menus.
 

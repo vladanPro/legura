@@ -536,6 +536,9 @@ mod tests {
             ))?,
             0
         );
+        let post_count: usize =
+            db.query_row("SELECT count(*) FROM legura_posts", [], |row| row.get(0))?;
+        assert_eq!(post_count, 0);
         Ok(())
     }
 

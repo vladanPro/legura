@@ -346,7 +346,20 @@ def verify_basic_site(admin):
     assert re.search(rb'<a href="https://axonyx\.dev/">\s*Assembled with Axonyx\s*</a>', page)
     assert not public_menu_links(guest, b"Footer navigation")
     assert all(b'href="' + path + b'"' not in page for path in (b"/setup", b"/login", b"/admin"))
-    assert b"Nothing published yet" in guest.request("/posts", 200)[0]
+    assert b"Hello world!" in page and b"Welcome to Legura!" in page
+    assert b'href="/posts/hello-world"' in page
+    assert b"Hello world!" in guest.request("/posts", 200)[0]
+    assert b"Welcome to Legura!" in guest.request("/posts/hello-world", 200)[0]
+    admin.action("/admin/posts/new", "CreatePost", fields={
+        "title": "Private starter draft", "slug": "private-starter-draft", "body": "Not public.", "status": "draft",
+    })
+    page, _ = guest.request("/", 200)
+    assert b"Hello world!" in page and b"Private starter draft" not in page
+    admin.action("/admin/posts/new", "CreatePost", fields={
+        "title": "First real update", "slug": "first-real-update", "body": "The newest public story.", "status": "published",
+    })
+    page, _ = guest.request("/", 200)
+    assert b"The newest public story." in page and b"Hello world!" not in page
     guest.request("/pages/about", 200)
     admin.action("/admin/appearance", "SelectPublicTheme", fields={"theme": "legura"})
     assert public_menu_links(guest, header) == [home, about, blog]
@@ -431,6 +444,8 @@ def smoke(archive, root):
         client.request("/admin", 200)
         client.request("/setup", 403)
         Client().request("/pages/about", 404)
+        Client().request("/posts/hello-world", 404)
+        assert b"Hello world!" not in Client().request("/", 200)[0]
         verify_pages(client)
         verify_navigation(client)
         client.action("/admin/posts/new", "CreatePost", fields={
