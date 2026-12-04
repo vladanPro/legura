@@ -570,7 +570,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prior", type=Path)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--port", type=int, default=3968)
+    parser.add_argument("--port", type=int, default=0, help="Loopback port; default: an available port chosen by the OS")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--released-pilot", action="store_true", help="Verify the category upgrade from the 0.0.3 pilot")
     mode.add_argument("--runtime-refresh", action="store_true", help="Verify the same-schema refresh from the 0.0.5 to the 0.0.6 pilot")
@@ -578,10 +578,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
-    fixture.BASE = f"http://127.0.0.1:{args.port}"
+        port = listener.getsockname()[1]
+    fixture.BASE = f"http://127.0.0.1:{port}"
     with TemporaryDirectory(prefix="legura-schema-upgrade-") as scratch:
         rehearse(
-            args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), args.port,
+            args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), port,
             released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
         )
     if args.runtime_refresh:
