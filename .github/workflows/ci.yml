@@ -214,6 +214,20 @@ jobs:
           $inputDirectory = Join-Path $env:RUNNER_TEMP 'legura-clean-linux-input'
           New-Item -ItemType Directory -Path $inputDirectory | Out-Null
           ./scripts/archive-package.ps1 -PackageDirectory $currentPackage -OutputDirectory $inputDirectory
+      - name: Rehearse upgrade from the published Linux Pilot 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prior_archive=legura-0.0.6-x86_64-unknown-linux-gnu.tar.gz
+          prior_root="$RUNNER_TEMP/legura-006-linux"
+          gh release download v0.0.6-pilot.2 --repo "$GITHUB_REPOSITORY" --pattern "$prior_archive" --dir "$prior_root"
+          printf '%s  %s\n' '31aaab1ac3d9b01b67fdaa578abf63d71abc358ada7739defc803e06b6bf0450' "$prior_root/$prior_archive" | sha256sum --check -
+          mkdir "$prior_root/package" "$RUNNER_TEMP/legura-007-linux"
+          tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
+          set -- "$RUNNER_TEMP"/legura-clean-linux-input/*.tar.gz
+          test "$#" -eq 1
+          tar -xzf "$1" -C "$RUNNER_TEMP/legura-007-linux"
+          python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-007-linux" --starter-upgrade
       - name: Install the archive on Linux without a toolchain
         run: |
           docker build -t legura-clean-linux - <<'DOCKERFILE'
@@ -259,6 +273,25 @@ jobs:
           if ($archives.Count -ne 1) { throw 'Expected one Windows x64 ZIP' }
           python -B ./scripts/smoke-native-archive.py $archives[0].FullName
           if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP acceptance failed' }
+      - name: Rehearse upgrade from the published Windows Pilot 2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $priorRoot = Join-Path $env:RUNNER_TEMP 'legura-006-windows'
+          $candidate = Join-Path $env:RUNNER_TEMP 'legura-007-windows'
+          $priorArchive = 'legura-0.0.6-x86_64-pc-windows-msvc.zip'
+          gh release download v0.0.6-pilot.2 --repo $env:GITHUB_REPOSITORY --pattern $priorArchive --dir $priorRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Published Windows Pilot 2 download failed' }
+          $priorZip = Join-Path $priorRoot $priorArchive
+          if ((Get-FileHash -LiteralPath $priorZip -Algorithm SHA256).Hash -ne 'e5c640da685e4fc59b6ec2c8e967e29f6bf90170fbc6330790abfbaf70c7d218') { throw 'Published Windows Pilot 2 digest changed' }
+          $prior = Join-Path $priorRoot 'package'
+          Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
+          $candidateZip = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'legura-windows-candidate') -File -Filter 'legura-*-x86_64-pc-windows-msvc.zip')
+          if ($candidateZip.Count -ne 1) { throw 'Expected one Windows candidate ZIP' }
+          Expand-Archive -LiteralPath $candidateZip[0].FullName -DestinationPath $candidate
+          python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --starter-upgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Pilot 2 upgrade rehearsal failed' }
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         with:
