@@ -404,7 +404,7 @@ def verify_runtime_refresh(candidate, database, image_url, image, port):
         ).fetchone() == post
 
 
-def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False):
+def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False, starter_upgrade=False):
     if prior_package == candidate_package:
         raise ValueError("Use separate prior and candidate packages")
     prior = root / "prior"
@@ -420,8 +420,16 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if runtime_refresh:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.5"
         assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.6"
+    if starter_upgrade:
+        assert json.loads((prior / "package.json").read_text())["version"] == "0.0.6"
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.7"
 
     database, media, image_id, image_url = seed_prior(prior, port)
+    if starter_upgrade:
+        with fixture.server(prior, port):
+            admin = login()
+            fixture.verify_pages(admin)
+            fixture.verify_navigation(admin)
     original_post = None
     if released_pilot:
         with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
@@ -442,6 +450,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         expected_pending = 0
     else:
         expected_pending = pending_migrations(prior_history, current_history)
+    if starter_upgrade:
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == [
+            ("20261203000000_022", "site_starter"),
+        ], "Starter upgrade must apply exactly the site starter migration"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -462,6 +474,20 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
 
     if runtime_refresh:
         verify_runtime_refresh(candidate, recovery / "database.sqlite", image_url, restored_image, port)
+        assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
+        return
+
+    if starter_upgrade:
+        recovered_db = recovery / "database.sqlite"
+        verify_runtime_refresh(candidate, recovered_db, image_url, restored_image, port)
+        with fixture.server(candidate, port):
+            guest = fixture.Client()
+            guest.request("/posts/hello-world", 404)
+            guest.request("/pages/about", 404)
+            fixture.verify_navigation_persistence(guest)
+        with closing(sqlite3.connect(f"{recovered_db.as_uri()}?mode=ro", uri=True)) as db:
+            assert db.execute("SELECT starter FROM legura_installation").fetchone() == ("blank",)
+            assert db.execute("SELECT COUNT(*) FROM legura_menu_routes").fetchone() == (0,)
         assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
         return
 
@@ -548,6 +574,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--released-pilot", action="store_true", help="Verify the category upgrade from the 0.0.3 pilot")
     mode.add_argument("--runtime-refresh", action="store_true", help="Verify the same-schema refresh from the 0.0.5 to the 0.0.6 pilot")
+    mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 to 0.0.7 without seeding an existing site")
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
@@ -555,9 +582,11 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="legura-schema-upgrade-") as scratch:
         rehearse(
             args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), args.port,
-            released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh,
+            released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
         )
     if args.runtime_refresh:
         print("Runtime refresh passed: no migrations, restored login/media, draft privacy and published metadata.")
+    elif args.starter_upgrade:
+        print("Starter upgrade passed: one migration, existing login/content/media and menus preserved; no starter content seeded.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")
