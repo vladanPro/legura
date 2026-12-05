@@ -1,6 +1,8 @@
 $themeAction = '/__axonyx/action?path=%2Fadmin%2Fappearance&name=SelectPublicTheme'
-$modeAction = '/__axonyx/action?path=%2Fadmin%2Fappearance&name=SetPublicColorMode'
-$paletteAction = '/__axonyx/action?path=%2Fadmin%2Fappearance&name=SetPublicPalette'
+$customize = '/admin/appearance/customize'
+$modeAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetPublicColorMode'
+$paletteAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetPublicPalette'
+$homepageAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetHomepage'
 
 function Assert-PublicTheme {
   param([string]$Expected, [string]$Mode = 'light', [string]$Palette = '')
@@ -32,6 +34,7 @@ function Assert-ThemePreviews {
 
 Assert-PublicTheme -Expected 'default'
 Invoke-Request -Path '/admin/appearance' -Status 403 | Out-Null
+Invoke-Request -Path $customize -Status 403 | Out-Null
 Invoke-Request -Path $themeAction -Method POST -Body 'theme=editorial' -Headers (Get-Proof) -Status 403 | Out-Null
 Invoke-Request -Path $modeAction -Method POST -Body 'color_mode=dark' -Headers (Get-Proof) -Status 403 | Out-Null
 Invoke-Request -Path $paletteAction -Method POST -Body 'palette=gold' -Headers (Get-Proof) -Status 403 | Out-Null
@@ -75,10 +78,11 @@ if (!$missing.Body.Contains('data-legura-public-theme="default"')) {
 }
 $appearance = Invoke-Request -Path '/admin/appearance' -Headers @{ Cookie = $cookie }
 Assert-ThemePreviews -Body $appearance.Body -Mode 'dark' -Palette 'gold'
+$customizer = Invoke-Request -Path $customize -Headers @{ Cookie = $cookie }
 if (!$appearance.Body.Contains('Active theme') -or !$appearance.Body.Contains('legura-admin-shell') -or
     $appearance.Body -notmatch 'class="legura-app"[^>]*data-foundry="silver"[^>]*data-foundry-mode="light"' -or
-    $appearance.Body -notmatch '<option(?=[^>]*\sselected(?:\s|=|>))[^>]*value="dark"' -or
-    $appearance.Body -notmatch '<option(?=[^>]*\sselected(?:\s|=|>))[^>]*value="gold"') {
+    $customizer.Body -notmatch '<option(?=[^>]*\sselected(?:\s|=|>))[^>]*value="dark"' -or
+    $customizer.Body -notmatch '<option(?=[^>]*\sselected(?:\s|=|>))[^>]*value="gold"') {
   throw 'Admin theme selection was not reflected without replacing the admin shell'
 }
 Stop-Fixture
@@ -105,4 +109,46 @@ Assert-PublicTheme -Expected 'legura'
 $sessionProof = Get-Proof -Cookie $cookie
 Invoke-Request -Path $themeAction -Method POST -Body 'theme=default' -Headers $sessionProof -Status 303 | Out-Null
 Assert-PublicTheme -Expected 'default'
+$homepageFixture = @'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.executemany("INSERT INTO legura_pages(id,title,slug,body,status,trashed) VALUES (?,?,?,?,?,?)", [
+        ("homepage-proof", "Welcome fixture", "homepage-proof", "Homepage public body", "published", 0),
+        ("draft-proof", "Draft fixture", "draft-proof", "Private homepage draft", "draft", 0),
+        ("trash-proof", "Trash fixture", "trash-proof", "Private homepage trash", "draft", 1),
+    ])
+    db.execute("INSERT INTO legura_posts(id,title,slug,body,status,created_at) VALUES (?,?,?,?,?,?)", (
+        "latest-proof", "Latest post fixture", "latest-proof", "Latest post body", "published", "2099-01-01",
+    ))
+'@
+& $python.Source -c $homepageFixture $db
+if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare isolated homepage choices' }
+$customizer = Invoke-Request -Path $customize -Headers @{ Cookie = $cookie }
+if (!$customizer.Body.Contains('Welcome fixture') -or $customizer.Body.Contains('Draft fixture') -or $customizer.Body.Contains('Trash fixture')) {
+  throw 'Customize did not offer only published pages'
+}
+Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=homepage-proof' -Headers (Get-Proof) -Status 403 | Out-Null
+Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=homepage-proof' -Headers @{ Cookie = $cookie; Origin = $baseUrl } -Status 403 | Out-Null
+foreach ($id in @('draft-proof', 'trash-proof', 'missing-proof')) {
+  Invoke-Request -Path $homepageAction -Method POST -Body "page_id=$id" -Headers $sessionProof -Status 422 | Out-Null
+}
+Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=homepage-proof' -Headers $sessionProof -Status 303 | Out-Null
+$homepageResponse = Invoke-Request -Path '/'
+if (!$homepageResponse.Body.Contains('Homepage public body') -or $homepageResponse.Body.Contains('Latest post fixture')) {
+  throw 'Selected page was not rendered as the homepage'
+}
+Stop-Fixture
+Start-Fixture
+$sessionProof = Get-Proof -Cookie $cookie
+if (!(Invoke-Request -Path '/').Body.Contains('Homepage public body')) { throw 'Homepage selection did not persist' }
+& $python.Source -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute("UPDATE legura_pages SET status = ? WHERE id = ?", ("draft","homepage-proof")); d.commit(); d.close()' $db
+if ($LASTEXITCODE -ne 0) { throw 'Cannot unpublish the isolated homepage' }
+$homepageResponse = Invoke-Request -Path '/'
+if ($homepageResponse.Body.Contains('Homepage public body') -or !$homepageResponse.Body.Contains('Latest post fixture')) {
+  throw 'Unpublished homepage did not safely fall back'
+}
+Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=' -Headers $sessionProof -Status 303 | Out-Null
+& $python.Source -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute("SELECT homepage_page_id FROM legura_public_theme WHERE id=1").fetchone() == (None,); d.execute("DELETE FROM legura_pages WHERE id IN (?, ?, ?)", ("homepage-proof", "draft-proof", "trash-proof")); d.execute("DELETE FROM legura_posts WHERE id = ?", ("latest-proof",)); d.commit()' $db
+if ($LASTEXITCODE -ne 0) { throw 'Latest posts did not clear the selected page' }
 Write-Host 'Legura public themes HTTP passed: Classic, Alloy, Legura, authorization, CSRF, independent overrides and restart persistence.'
+Write-Host 'Legura Customize HTTP passed: published homepage selection, restart persistence, safe fallback and reset.'

@@ -7,3 +7,14 @@ export type HomePost {
 export query loadHomePosts() -> HomePost[] {
   return db.query("SELECT title, slug, CASE WHEN length(body) > 360 THEN substr(body, 1, 360) || '...' ELSE body END AS excerpt FROM legura_posts WHERE status = 'published' AND trashed = 0 ORDER BY created_at DESC, id DESC LIMIT 1")
 }
+
+export type HomePage {
+  id: String
+  title: String
+  body: String
+}
+
+export query loadHomePage() -> HomePage {
+  data rows = db.query("SELECT COALESCE(p.id, '') AS id, COALESCE(p.title, '') AS title, COALESCE(p.body, '') AS body FROM legura_public_theme AS t LEFT JOIN legura_pages AS p ON p.id = t.homepage_page_id AND p.status = 'published' AND p.trashed = 0 WHERE t.id = 1")
+  return rows[0]
+}

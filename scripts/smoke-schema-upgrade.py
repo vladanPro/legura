@@ -453,7 +453,8 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if starter_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261203000000_022", "site_starter"),
-        ], "Starter upgrade must apply exactly the site starter migration"
+            ("20261205000000_023", "homepage"),
+        ], "Starter upgrade must apply the expected public-site migrations"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -524,8 +525,8 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         story, _ = guest.request("/posts/clean-linux", 200)
         assert b'data-foundry-mode="light"' in story
         assert b'data-foundry="silver"' in story
-        admin.action("/admin/appearance", "SetPublicColorMode", fields={"color_mode": "dark"})
-        admin.action("/admin/appearance", "SetPublicPalette", fields={"palette": "gold"})
+        admin.action("/admin/appearance/customize", "SetPublicColorMode", fields={"color_mode": "dark"})
+        admin.action("/admin/appearance/customize", "SetPublicPalette", fields={"palette": "gold"})
     with fixture.server(candidate, port):
         admin = login()
         page, _ = admin.request("/admin/language", 200)

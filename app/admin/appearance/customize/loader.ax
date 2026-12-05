@@ -1,0 +1,15 @@
+export type HomepageChoice {
+  id: String
+  title: String
+}
+
+export type HomepageSettings {
+  page_id: String
+  pages: HomepageChoice[]
+}
+
+export query loadHomepageSettings() -> HomepageSettings {
+  data selected = db.query("SELECT COALESCE(p.id, '') AS page_id FROM legura_public_theme AS t LEFT JOIN legura_pages AS p ON p.id = t.homepage_page_id AND p.status = 'published' AND p.trashed = 0 WHERE t.id = 1")
+  data pages = db.query("SELECT id, title FROM legura_pages WHERE status = 'published' AND trashed = 0 ORDER BY title COLLATE NOCASE, id")
+  return { page_id: selected[0]["page_id"], pages: pages }
+}
