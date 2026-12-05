@@ -11,6 +11,7 @@ page Customize() {
   data appearance: PublicAppearance = loadPublicAppearance()
   data homepage: HomepageSettings = loadHomepageSettings()
   data branding: SiteBranding = loadSiteBranding()
+  data identity: PublicSiteIdentity = loadPublicSiteIdentity()
   return ASX {
     <AdminFrame section="appearance">
       <AdminPageHeader
@@ -60,7 +61,7 @@ page Customize() {
                 data-ax-field-error="tagline"
                 aria-live="polite"
               ></p>
-              <label for="site_icon">Site Icon</label>
+              <label for="site_icon">Site Icon fallback path</label>
               <Input
                 id="site_icon"
                 name="site_icon"
@@ -69,7 +70,7 @@ page Customize() {
                 maxlength="256"
                 describedBy="site_icon-error site_icon-hint"
               />
-              <p id="site_icon-hint" class="legura-hint">Shown on the public site and in its browser tab. Enter a path to an existing image, such as /favicon.png, or leave blank for the Legura icon.</p>
+              <p id="site_icon-hint" class="legura-hint">Used if no library image is selected. Enter a local path such as /favicon.png, or leave it blank for the Legura icon.</p>
               <p
                 id="site_icon-error"
                 class="ax-field__error"
@@ -78,6 +79,7 @@ page Customize() {
               ></p>
               <Button type="submit" variant="primary">Save site identity</Button>
             </form>
+            <a class="ax-button" data-variant="secondary" href="/admin/appearance/customize/icon">Choose site icon from Media</a>
           </Card>
           <Card title="Homepage">
             <p id="homepage-hint">Show your latest post or choose a published page. An unpublished or trashed page falls back to the latest post.</p>
@@ -148,7 +150,7 @@ page Customize() {
           palette={appearance.resolved_palette}
           colorMode={appearance.color_mode}
           siteTitle={branding.site_title}
-          siteIcon={branding.preview_icon}
+          siteIcon={identity.icon}
           tagline={branding.tagline}
           homepage={homepage.page_title ?? "Latest posts"}
         />

@@ -117,6 +117,38 @@ impl MediaLibraryStorage {
         result.unwrap_or_default()
     }
 
+    pub(crate) fn read_site_icon(
+        &self,
+        id: &str,
+    ) -> Result<crate::media_read::PrivateMedia, crate::media_read::MediaReadError> {
+        use crate::media_read::{read_verified_image, MediaReadError};
+        let key = crate::storage::ObjectKey::parse(id).map_err(|_| MediaReadError::NotFound)?;
+        let mut connection =
+            Connection::open_with_flags(&self.database, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .map_err(|_| MediaReadError::Unavailable)?;
+        connection
+            .busy_timeout(Duration::from_secs(5))
+            .map_err(|_| MediaReadError::Unavailable)?;
+        connection
+            .execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")
+            .map_err(|_| MediaReadError::Unavailable)?;
+        let snapshot = connection
+            .transaction()
+            .map_err(|_| MediaReadError::Unavailable)?;
+        let granted: bool = snapshot
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM legura_general_settings s JOIN legura_media m
+                 ON m.id = s.site_icon_media_id WHERE s.id = 1 AND m.id = ? AND m.store_id = ?)",
+                params![key.as_str(), self.store_id.as_str()],
+                |row| row.get(0),
+            )
+            .map_err(|_| MediaReadError::Unavailable)?;
+        if !granted {
+            return Err(MediaReadError::NotFound);
+        }
+        read_verified_image(&snapshot, self.images.store(), &self.store_id, key.as_str())
+    }
+
     pub fn set_post_image_for_administrator(
         &self,
         subject: &str,

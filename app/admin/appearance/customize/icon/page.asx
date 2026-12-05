@@ -1,0 +1,85 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { Button } from "@axonyx/ui/foundry/Button"
+import { Card } from "@axonyx/ui/foundry/Card"
+import { Grid } from "@axonyx/ui/foundry/Grid"
+
+page SiteIconPicker() {
+  data administrator: Administrator = loadAdministrator()
+  data listing: SiteIconLibrary = loadSiteIconLibrary(query.page ?? "1")
+  data selected: String = loadSiteIconSelection()
+  return ASX {
+    <AdminFrame section="appearance">
+      <AdminPageHeader
+        title="Site icon"
+        description="The selected image is public and appears in the site header and browser tab. Other library images stay private."
+      >
+        <a class="ax-button" data-variant="secondary" href="/admin/appearance/customize">Back to Customize</a>
+      </AdminPageHeader>
+      <If when={selected != ""}>
+        <Card title="Current library selection">
+          <If when={listing.available}>
+            <img
+              class="legura-media-preview"
+              src={"/api/media/" + selected}
+              alt="Current site icon"
+            />
+          </If>
+          <form method="post" action={action ClearSiteIcon}>
+            <Button type="submit" variant="secondary">Use fallback icon</Button>
+          </form>
+        </Card>
+      </If>
+      <If when={!listing.available}>
+        <Card title="Media storage is not configured">
+          <p>You can still set a fallback path in Customize.</p>
+        </Card>
+      </If>
+      <If when={listing.available && listing.total == 0}>
+        <Card title="Your library is empty">
+          <a href="/admin/media">Upload an image in Media</a>
+        </Card>
+      </If>
+      <If when={listing.total > 0}>
+        <Card title="Choose an image">
+          <form method="post" action={action SetSiteIcon} class="legura-form">
+            <fieldset class="legura-image-options">
+              <legend>Media library images</legend>
+              <Grid cols="3" colsMobile="1" gap="lg">
+                <Each items={listing.items} as="image">
+                  <label class="legura-image-choice">
+                    <input
+                      type="radio"
+                      name="media_id"
+                      value={image.id}
+                      checked={image.id == selected}
+                      required="true"
+                    />
+                    <img
+                      class="legura-media-preview"
+                      src={"/api/media/" + image.id}
+                      alt=""
+                      loading="lazy"
+                    />
+                    <span>{image.width + " x " + image.height + " pixels"}</span>
+                  </label>
+                </Each>
+              </Grid>
+            </fieldset>
+            <p class="ax-field__error" data-ax-field-error="media_id" aria-live="polite"></p>
+            <Button type="submit">Save site icon</Button>
+          </form>
+          <nav class="legura-post-pagination" aria-label="Image library pages">
+            <If when={listing.page > 1}>
+              <a href={"/admin/appearance/customize/icon?page=" + (listing.page - 1)}>Previous page</a>
+            </If>
+            <span>{"Page " + listing.page + " of " + listing.total_pages}</span>
+            <If when={listing.page < listing.total_pages}>
+              <a href={"/admin/appearance/customize/icon?page=" + (listing.page + 1)}>Next page</a>
+            </If>
+          </nav>
+        </Card>
+      </If>
+    </AdminFrame>
+  }
+}

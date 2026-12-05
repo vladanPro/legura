@@ -157,6 +157,39 @@ Assert-StoredMedia
 Assert-PrivateMediaRead $mediaId '' 403
 Assert-PrivateMediaRead $mediaId 'session=forged' 403 '?subject=owner&role=admin'
 Assert-PrivateMediaRead $mediaId $cookie
+$iconPicker = '/admin/appearance/customize/icon'
+$selectIcon = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize%2Ficon&name=SetSiteIcon'
+$clearIcon = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize%2Ficon&name=ClearSiteIcon'
+$iconUrl = "/api/site-icon/$mediaId"
+Invoke-Request -Path $iconPicker -Status 403 | Out-Null
+Invoke-Request -Path $iconUrl -Status 404 | Out-Null
+$picker = Invoke-Request -Path $iconPicker -Headers @{ Cookie = $cookie }
+if (!$picker.Body.Contains("/api/media/$mediaId") -or !$picker.Body.Contains('Save site icon')) {
+  throw 'Site icon picker did not offer the uploaded image'
+}
+Invoke-Request -Path $selectIcon -Method POST -Body "media_id=$mediaId" -Headers (Get-Proof) -Status 403 | Out-Null
+Invoke-Request -Path $selectIcon -Method POST -Body "media_id=$mediaId" -Headers @{ Cookie = $cookie; Origin = $baseUrl } -Status 403 | Out-Null
+Invoke-Request -Path $selectIcon -Method POST -Body ('media_id=' + ('0' * 64)) -Headers $sessionProof -Status 422 | Out-Null
+Invoke-Request -Path $selectIcon -Method POST -Body "media_id=$mediaId" -Headers $sessionProof -Status 303 | Out-Null
+$iconResponse = $client.GetAsync("$baseUrl$iconUrl").GetAwaiter().GetResult()
+try {
+  $actualIcon = $iconResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+  $expectedIcon = [IO.File]::ReadAllBytes((Join-Path $mediaRoot $mediaId))
+  if ([int]$iconResponse.StatusCode -ne 200 -or !$iconResponse.Headers.CacheControl.NoStore -or
+      $iconResponse.Content.Headers.ContentType.MediaType -ne 'image/png' -or
+      [Convert]::ToBase64String($actualIcon) -ne [Convert]::ToBase64String($expectedIcon)) {
+    throw 'Selected public icon did not serve the verified image with no-store'
+  }
+} finally { $iconResponse.Dispose() }
+$publicSite = Invoke-Request -Path '/'
+if (!$publicSite.Body.Contains('rel="icon" href="' + $iconUrl + '"')) { throw 'Site icon did not reach the public head' }
+Assert-PrivateMediaRead $mediaId '' 403
+Invoke-Request -Path $clearIcon -Method POST -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $iconUrl -Status 404 | Out-Null
+Assert-PrivateMediaRead $mediaId $cookie
+if (!(Invoke-Request -Path '/').Body.Contains('rel="icon" href="/legura-mark.svg"')) {
+  throw 'Clearing the media icon did not restore the fallback'
+}
 Assert-PrivateMediaRead ('0' * 64) $cookie 404
 Assert-PrivateMediaRead 'not-an-object-key' $cookie 404
 $objectPath = Join-Path $mediaRoot $mediaId
@@ -174,7 +207,17 @@ Start-Fixture
 Assert-StoredMedia
 $page = Invoke-Request -Path '/admin/media' -Headers @{ Cookie = $cookie }
 if (!$page.Body.Contains($mediaId)) { throw "Library state did not survive server restart" }
-Send-Media -Bytes $validImage -Headers $sessionProof -Status 200 | Out-Null
+$replacement = (Send-Media -Bytes $validImage -Headers $sessionProof -Status 200).Body | ConvertFrom-Json
+$newIconId = $replacement.value.id
+if (!$newIconId) { throw 'Replacement upload did not return a media ID' }
+$newIconUrl = "/api/site-icon/$newIconId"
+Invoke-Request -Path $selectIcon -Method POST -Body "media_id=$mediaId" -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $newIconUrl -Status 404 | Out-Null
+Invoke-Request -Path $selectIcon -Method POST -Body "media_id=$newIconId" -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $iconUrl -Status 404 | Out-Null
+Invoke-Request -Path $newIconUrl | Out-Null
+Invoke-Request -Path $clearIcon -Method POST -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $newIconUrl -Status 404 | Out-Null
 Assert-MediaCounts -Rows 2 -Files 2
 Assert-StoredMedia
 

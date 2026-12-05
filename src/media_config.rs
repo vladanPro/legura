@@ -112,6 +112,13 @@ struct PublishedImagePresentationInput {
     slug: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteIconSelection {
+    administrator_id: String,
+    media_id: String,
+}
+
 /// Anonymous admission still requires the current published-post association.
 pub fn register_published_reads(
     registry: &mut AxNativeRegistry,
@@ -121,6 +128,35 @@ pub fn register_published_reads(
     use axonyx_runtime::native_response::AxNativeResponseError;
     let media = Arc::new(configured_media(env, base).map_err(|_| AxNativeError::Rejected)?);
     let reader = media.clone();
+    let icons = media.clone();
+    registry.register_public_response(
+        "legura.site_icon.read",
+        crate::storage::MAX_OBJECT_BYTES as usize,
+        move |input: MediaReadInput| {
+            use crate::media_read::MediaReadError;
+            icons
+                .as_ref()
+                .as_ref()
+                .ok_or(AxNativeResponseError::NotFound)?
+                .read_site_icon(&input.id)
+                .map_err(|error| match error {
+                    MediaReadError::NotFound => AxNativeResponseError::NotFound,
+                    _ => AxNativeResponseError::Unavailable,
+                })?
+                .into_native_response()
+        },
+    )?;
+    let icons = media.clone();
+    registry.register(
+        "legura.site_icon.can_select",
+        move |input: SiteIconSelection| {
+            Ok::<_, ()>(icons.as_ref().as_ref().is_some_and(|library| {
+                library
+                    .read_for_administrator(&input.administrator_id, &input.media_id)
+                    .is_ok()
+            }))
+        },
+    )?;
     registry.register_public_response(
         "legura.post.image.read",
         crate::storage::MAX_OBJECT_BYTES as usize,

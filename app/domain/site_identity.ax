@@ -5,6 +5,7 @@ export type PublicSiteIdentity {
 }
 
 export query loadPublicSiteIdentity() -> PublicSiteIdentity {
-  data rows = db.query("SELECT COALESCE(i.site_name, 'Legura') AS title, s.tagline, COALESCE(NULLIF(s.site_icon, ''), '/legura-mark.svg') AS icon FROM legura_general_settings s LEFT JOIN legura_installation i ON i.id = s.id WHERE s.id = 1")
+  data media = Native.call("legura.media.availability", null)
+  data rows = db.query("SELECT COALESCE(i.site_name, 'Legura') AS title, s.tagline, COALESCE('/api/site-icon/' || m.id, NULLIF(s.site_icon, ''), '/legura-mark.svg') AS icon FROM legura_general_settings s LEFT JOIN legura_installation i ON i.id = s.id LEFT JOIN legura_media m ON m.id = s.site_icon_media_id AND m.store_id = ? WHERE s.id = 1", media.store_id)
   return rows[0]
 }
