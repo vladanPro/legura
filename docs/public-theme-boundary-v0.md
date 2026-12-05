@@ -20,6 +20,10 @@ activate Classic or Alloy; the downgrade rejects an active Legura bundle.
 Manage the public site title, tagline and site icon in Customize as well.
 The site icon is used in the public frame and its browser tab; the administration
 keeps the Legura icon.
+**Choose site icon from Media** makes only the selected library image available
+as the public icon. Replacing or clearing that selection revokes the old icon
+URL without deleting the file. If the selected image is deleted from Media,
+Legura uses the configured fallback path or its built-in icon.
 Site addresses and the administration email stay in Settings. The Customize
 preview shows saved settings; use **View public site** to see the full page.
 The backoffice keeps its Silver + Classic frame and

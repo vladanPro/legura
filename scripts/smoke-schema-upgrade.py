@@ -467,6 +467,7 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261203000000_022", "site_starter"),
             ("20261205000000_023", "homepage"),
+            ("20261205010000_024", "site_icon_media"),
         ], "Starter upgrade must apply the expected public-site migrations"
     if released_pilot:
         assert any(

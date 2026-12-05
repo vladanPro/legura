@@ -326,7 +326,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel("Site Title", { exact: true }).fill("Customized journal");
   await page.getByLabel("Tagline", { exact: true }).fill("Notes from the workshop");
-  await page.getByLabel("Site Icon", { exact: true }).fill("/legura-mark.svg");
+  await page.getByLabel("Site Icon fallback path", { exact: true }).fill("/legura-mark.svg");
   await submitSuccess("Save site identity");
   await previewSample.getByText("Customized journal", { exact: true }).waitFor({ state: "attached" });
   assert.equal(await previewSample.locator(".legura-theme-preview__tagline").textContent(), "Notes from the workshop");

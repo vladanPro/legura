@@ -1,0 +1,3 @@
+route GET "/api/site-icon/:id" -> Binary {
+  return Native.publicResponse("legura.site_icon.read", { id: params.id })
+}
