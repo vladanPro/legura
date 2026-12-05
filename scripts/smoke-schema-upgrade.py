@@ -492,9 +492,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.6"
     if starter_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.6"
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.7"
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.8"
     if customize_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.7"
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.8"
 
     database, media, image_id, image_url = seed_prior(prior, port, blank_starter=customize_upgrade)
     if starter_upgrade or customize_upgrade:
@@ -661,7 +662,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--released-pilot", action="store_true", help="Verify the category upgrade from the 0.0.3 pilot")
     mode.add_argument("--runtime-refresh", action="store_true", help="Verify the same-schema refresh from the 0.0.5 to the 0.0.6 pilot")
-    mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 to 0.0.7 without seeding an existing site")
+    mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 through the starter and Customize migrations")
     mode.add_argument("--customize-upgrade", action="store_true", help="Rehearse the Customize migrations from 0.0.7 Pilot 1")
     args = parser.parse_args()
     with socket.socket() as listener:

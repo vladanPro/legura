@@ -13,6 +13,10 @@ pub fn reader_accepts_producer(reader: &str, producer: &str) -> bool {
                     "0.0.7",
                     "0.0.1" | "0.0.2" | "0.0.3" | "0.0.4" | "0.0.5" | "0.0.6"
                 )
+                | (
+                    "0.0.8",
+                    "0.0.1" | "0.0.2" | "0.0.3" | "0.0.4" | "0.0.5" | "0.0.6" | "0.0.7"
+                )
         )
 }
 
@@ -79,11 +83,24 @@ mod tests {
         for producer in [
             "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7",
         ] {
-            assert!(current_reader_accepts(producer));
+            assert!(reader_accepts_producer("0.0.7", producer));
         }
         for producer in ["0.0.0", "0.0.8", "0.0.6-pilot.2", ""] {
-            assert!(!current_reader_accepts(producer));
+            assert!(!reader_accepts_producer("0.0.7", producer));
         }
         assert!(!reader_accepts_producer("0.0.6", "0.0.7"));
+    }
+
+    #[test]
+    fn customize_release_reads_known_backups_without_enabling_downgrade() {
+        for producer in [
+            "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8",
+        ] {
+            assert!(current_reader_accepts(producer));
+        }
+        for producer in ["0.0.0", "0.0.9", "0.0.7-pilot.1", ""] {
+            assert!(!current_reader_accepts(producer));
+        }
+        assert!(!reader_accepts_producer("0.0.7", "0.0.8"));
     }
 }

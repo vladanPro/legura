@@ -30,6 +30,12 @@ welcome post, a Home, About, and Blog header menu, and a separate About and Blog
 footer menu. You can change either menu in **Administration > Navigation**.
 Upgrading an installation does not seed or replace its content or menus.
 
+**Appearance > Customize** manages the public site identity, color mode,
+palette, and homepage. It previews saved choices and can use a selected Media
+image as the public site icon without opening the rest of the library.
+See the [0.0.8 pilot notes](docs/releases/0.0.8-pilot.1.md) for upgrade and
+rollback guidance.
+
 Pages V0 adds standalone plain-text pages under **Administration > Pages**.
 Create a draft, preview the saved content privately, then publish it under
 `/pages/` (for example, `/pages/o-nama`). Slugs are fixed after creation. Setting the
