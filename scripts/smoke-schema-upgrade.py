@@ -48,7 +48,7 @@ def pending_migrations(prior, current):
     return pending
 
 
-def seed_prior(package, port):
+def seed_prior(package, port, blank_starter=False):
     data = package / "data"
     media = data / "media"
     media.mkdir(parents=True, mode=0o700)
@@ -64,10 +64,13 @@ def seed_prior(package, port):
                   "AX_SECRET_MEDIA_STORE_ID=local-media\n")
     with fixture.server(package, port):
         client = fixture.Client()
-        client.action("/setup", "Install", fields={
+        installation = {
             "siteName": "Schema upgrade proof", "email": fixture.EMAIL,
             "password": fixture.PASSWORD, "setupToken": token,
-        })
+        }
+        if blank_starter:
+            installation["starter"] = "blank"
+        client.action("/setup", "Install", fields=installation)
         client.action("/admin/posts/new", "CreatePost", fields={
             "title": "Clean Linux proof", "slug": "clean-linux",
             "body": "Native package proof", "status": "published",
@@ -417,7 +420,61 @@ def verify_runtime_refresh(candidate, database, image_url, image, port):
         ).fetchone() == post
 
 
-def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False, starter_upgrade=False):
+CUSTOMIZE_MIGRATIONS = [
+    ("20261205000000_023", "homepage"),
+    ("20261205010000_024", "site_icon_media"),
+]
+
+
+def verify_customize_upgrade(candidate, database, image_id, image_url, image, port):
+    customize = "/admin/appearance/customize"
+    icon_picker = customize + "/icon"
+    icon_url = f"/api/site-icon/{image_id}"
+    fallback_icon = b'href="/fixture-icon.png"'
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
+        assert db.execute("SELECT homepage_page_id FROM legura_public_theme WHERE id=1").fetchone() == (None,)
+        assert db.execute("SELECT site_icon, site_icon_media_id FROM legura_general_settings WHERE id=1").fetchone() == ("/fixture-icon.png", None)
+        page_id, = db.execute("SELECT id FROM legura_pages WHERE slug='o-nama'").fetchone()
+    with fixture.server(candidate, port):
+        guest = fixture.Client()
+        guest.request(customize, 403)
+        guest.request(icon_url, 404)
+        home, _ = guest.request("/", 200)
+        assert b"Native package proof" in home and fallback_icon in home
+        assert b"Existing tagline" in home
+        fixture.verify_public_page(guest)
+        fixture.verify_navigation_persistence(guest)
+        assert fixture.verify_public(image_url) == image.read_bytes()
+        admin = login()
+        snapshot, _ = admin.request(customize, 200)
+        assert b"Saved preview" in snapshot and b"Latest posts" in snapshot
+        contact, _ = admin.request("/admin/settings", 200)
+        assert b"previous-contact@example.test" in contact
+        admin.action(customize, "SetHomepage", fields={"page_id": page_id})
+        admin.action(icon_picker, "SetSiteIcon", fields={"media_id": image_id})
+
+    with fixture.server(candidate, port):
+        guest = fixture.Client()
+        public, _ = guest.request("/", 200)
+        assert b"About us" in public and b"Page proof" in public and b"Native package proof" not in public
+        assert f'href="{icon_url}"'.encode() in public
+        icon, headers = guest.request(icon_url, 200)
+        assert icon == image.read_bytes() and "no-store" in headers["Cache-Control"]
+        guest.request(f"/api/media/{image_id}", 403)
+        admin = login()
+        admin.action(icon_picker, "ClearSiteIcon")
+        guest.request(icon_url, 404)
+        public, _ = guest.request("/", 200)
+        assert fallback_icon in public
+        admin.action(f"/admin/pages/{page_id}/edit", "UpdatePage", fields={
+            "id": page_id, "title": "About us", "body": "Page proof", "status": "draft",
+        })
+        home, _ = guest.request("/", 200)
+        assert b"Page proof" not in home and b"Native package proof" in home
+
+
+def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False,
+             starter_upgrade=False, customize_upgrade=False):
     if prior_package == candidate_package:
         raise ValueError("Use separate prior and candidate packages")
     prior = root / "prior"
@@ -436,13 +493,20 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if starter_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.6"
         assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.7"
+    if customize_upgrade:
+        assert json.loads((prior / "package.json").read_text())["version"] == "0.0.7"
 
-    database, media, image_id, image_url = seed_prior(prior, port)
-    if starter_upgrade:
+    database, media, image_id, image_url = seed_prior(prior, port, blank_starter=customize_upgrade)
+    if starter_upgrade or customize_upgrade:
         with fixture.server(prior, port):
             admin = login()
             fixture.verify_pages(admin)
             fixture.verify_navigation(admin)
+            if customize_upgrade:
+                admin.action("/admin/settings", "SaveSiteIdentity", fields={
+                    "site_title": "Schema upgrade proof", "tagline": "Existing tagline",
+                    "site_icon": "/fixture-icon.png", "admin_email": "previous-contact@example.test",
+                })
     original_post = None
     if released_pilot:
         with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
@@ -466,9 +530,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if starter_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261203000000_022", "site_starter"),
-            ("20261205000000_023", "homepage"),
-            ("20261205010000_024", "site_icon_media"),
+            *CUSTOMIZE_MIGRATIONS,
         ], "Starter upgrade must apply the expected public-site migrations"
+    if customize_upgrade:
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == CUSTOMIZE_MIGRATIONS, "Unexpected Customize migration history"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -489,6 +554,11 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
 
     if runtime_refresh:
         verify_runtime_refresh(candidate, recovery / "database.sqlite", image_url, restored_image, port)
+        assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
+        return
+
+    if customize_upgrade:
+        verify_customize_upgrade(candidate, recovery / "database.sqlite", image_id, image_url, restored_image, port)
         assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
         return
 
@@ -572,8 +642,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         verify_post_creation(admin, recovery / "database.sqlite")
         verify_general_settings(admin)
     with fixture.server(candidate, port):
-        settings_page, _ = login().request("/admin/settings", 200)
-        assert b"Editorial Test" in settings_page
+        admin = login()
+        settings_page, _ = admin.request("/admin/settings", 200)
+        customize_page, _ = admin.request("/admin/appearance/customize", 200)
+        assert b"Editorial Test" in customize_page
         assert b"contact@example.test" in settings_page and b"Europe/Belgrade" in settings_page
         verify_content_permissions(recovery / "database.sqlite")
     assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
@@ -590,6 +662,7 @@ if __name__ == "__main__":
     mode.add_argument("--released-pilot", action="store_true", help="Verify the category upgrade from the 0.0.3 pilot")
     mode.add_argument("--runtime-refresh", action="store_true", help="Verify the same-schema refresh from the 0.0.5 to the 0.0.6 pilot")
     mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 to 0.0.7 without seeding an existing site")
+    mode.add_argument("--customize-upgrade", action="store_true", help="Rehearse the Customize migrations from 0.0.7 Pilot 1")
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
@@ -599,10 +672,13 @@ if __name__ == "__main__":
         rehearse(
             args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), port,
             released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
+            customize_upgrade=args.customize_upgrade,
         )
     if args.runtime_refresh:
         print("Runtime refresh passed: no migrations, restored login/media, draft privacy and published metadata.")
     elif args.starter_upgrade:
-        print("Starter upgrade passed: one migration, existing login/content/media and menus preserved; no starter content seeded.")
+        print("Starter upgrade passed: expected migrations, existing login/content/media and menus preserved; no starter content seeded.")
+    elif args.customize_upgrade:
+        print("Customize upgrade passed: exact migrations, preserved site and backup, saved selections after restart, and safe fallbacks.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")
