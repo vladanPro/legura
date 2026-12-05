@@ -280,25 +280,38 @@ def verify_post_creation(admin, database):
 
 def verify_general_settings(admin):
     route = "/admin/settings"
+    customize = "/admin/appearance/customize"
     guest = fixture.Client()
     guest.request(route, 403)
+    guest.request(customize, 403)
     page, _ = admin.request(route, 200)
-    assert b"Schema upgrade proof" in page and fixture.EMAIL.encode() in page
+    assert fixture.EMAIL.encode() in page
+    branding, _ = admin.request(customize, 200)
+    assert b"Schema upgrade proof" in branding
     assert re.search(rb'<option(?=[^>]*\bvalue="1")(?=[^>]*\bselected)[^>]*>\s*Monday', page)
     identity = {
         "site_title": "Editorial Test", "tagline": "Governed by Legura",
-        "site_icon": "/assets/fixture-icon.png", "legura_url": "https://admin.example.test",
+        "site_icon": "/assets/fixture-icon.png",
+    }
+    contact = {
+        "legura_url": "https://admin.example.test",
         "site_address": "https://site.example.test", "admin_email": "contact@example.test",
     }
     locale = {"site_language": "en", "timezone": "Europe/Belgrade", "date_format": "dd/mm/yyyy", "time_format": "12h", "week_start": 0}
-    guest.action(route, "SaveSiteIdentity", 403, fields=identity)
-    admin.action(route, "SaveSiteIdentity", 422, fields=dict(identity, site_icon="//elsewhere.test/favicon.png"))
-    admin.action(route, "SaveSiteIdentity", fields=identity)
+    guest.action(customize, "SaveSiteIdentity", 403, fields=identity)
+    guest.action(route, "SaveSiteContact", 403, fields=contact)
+    admin.action(customize, "SaveSiteIdentity", 422, fields=dict(identity, site_icon="//elsewhere.test/favicon.png"))
+    admin.action(customize, "SaveSiteIdentity", fields=identity)
+    admin.action(route, "SaveSiteContact", fields=contact)
     admin.action(route, "SaveSiteLocale", 422, fields=dict(locale, week_start=7))
     admin.action(route, "SaveSiteLocale", fields=locale)
     page, _ = admin.request(route, 200)
-    for value in identity.values():
+    for value in contact.values():
         assert value.encode() in page, value
+    branding, _ = admin.request(customize, 200)
+    for value in identity.values():
+        assert value.encode() in branding, value
+    assert b"contact@example.test" not in branding
     assert re.search(rb'<option(?=[^>]*\bvalue="0")(?=[^>]*\bselected)[^>]*>\s*Sunday', page)
     homepage, _ = guest.request("/", 200)
     assert b"Editorial Test" in homepage and b"Governed by Legura" in homepage

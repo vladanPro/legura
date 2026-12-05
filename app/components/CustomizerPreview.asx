@@ -1,7 +1,7 @@
 import { Card } from "@axonyx/ui/foundry/Card"
 import { PublicThemePreview } from "@/components/PublicThemePreview"
 
-component CustomizerPreview(finish = "classic", palette = "silver", colorMode = "light", siteTitle = "", homepage = "Latest posts") {
+component CustomizerPreview(finish = "classic", palette = "silver", colorMode = "light", siteTitle = "", siteIcon = "", tagline = "", homepage = "Latest posts") {
   return ASX {
     <aside class="legura-customize-preview" aria-label="Saved preview">
       <Card title="Saved preview">
@@ -11,6 +11,8 @@ component CustomizerPreview(finish = "classic", palette = "silver", colorMode = 
           palette={palette}
           colorMode={colorMode}
           siteTitle={siteTitle}
+          siteIcon={siteIcon}
+          tagline={tagline}
           headline={homepage}
         />
         <dl class="legura-customize-preview__details">

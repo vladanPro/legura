@@ -1,3 +1,15 @@
+export type SiteBranding {
+  site_title: String
+  tagline: String
+  site_icon: String
+  preview_icon: String
+}
+
+export query loadSiteBranding() -> SiteBranding {
+  data rows = db.query("SELECT COALESCE(i.site_name, 'Legura') AS site_title, s.tagline, s.site_icon, COALESCE(NULLIF(s.site_icon, ''), '/legura-mark.svg') AS preview_icon FROM legura_general_settings AS s LEFT JOIN legura_installation AS i ON i.id = s.id WHERE s.id = 1")
+  return rows[0]
+}
+
 export type HomepageChoice {
   id: String
   title: String

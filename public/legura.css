@@ -42,6 +42,9 @@
 .legura-theme-card__header .ax-badge { border-color: var(--ax-link); color: var(--ax-link); font-weight: 600; }
 .legura-theme-preview { min-height: 8.5rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); }
 .legura-theme-preview__header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.5rem; padding: 0.45rem 0.65rem; border-bottom: 1px solid var(--ax-border); color: var(--ax-text-soft); font-size: 0.65rem; font-weight: 600; }
+.legura-theme-preview__brand { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.legura-theme-preview__brand img { flex: none; object-fit: contain; }
+.legura-theme-preview__tagline { margin: 0 0 0.5rem; font-size: 0.7rem; color: var(--ax-text-muted); }
 .legura-theme-preview__body { margin-inline: auto; padding: 0.55rem 0.65rem 0.65rem; }
 .legura-theme-preview[data-foundry-style='classic'] .legura-theme-preview__body { max-width: 75%; text-align: center; }
 .legura-theme-preview[data-foundry-style='legura'] .legura-theme-preview__body { max-width: 90%; }

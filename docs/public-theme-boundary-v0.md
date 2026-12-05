@@ -17,8 +17,9 @@ settings stay in place. Manage those settings and the homepage under
 published page. Drafted, trashed, or deleted pages are never rendered at the
 homepage, which falls back to the latest post. Before downgrading to a release without Legura,
 activate Classic or Alloy; the downgrade rejects an active Legura bundle.
-The Customize preview shows saved settings without changing them. Use
-**View public site** to see the full page.
+Manage the public site title, tagline and header icon in Customize as well.
+Site addresses and the administration email stay in Settings. The Customize
+preview shows saved settings; use **View public site** to see the full page.
 The backoffice keeps its Silver + Classic frame and
 its independent Light/Dark preference. The appearance script and picker target
 only `.legura-app`, never `.legura-public`. A saved backoffice Dark preference
