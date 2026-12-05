@@ -308,11 +308,16 @@ try {
     await page.locator(".legura-theme-choices").screenshot({ path: resolve(results, `theme-previews-${width}.png`) });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("link", { name: "Customize", exact: true }).click();
+  await page.waitForURL(baseUrl + "/admin/appearance/customize");
+  assert.equal(await page.getByLabel("Your homepage displays").inputValue(), "");
   await page.locator("#public-color-mode").selectOption("dark");
   await submitSuccess("Save color mode");
-  await previews.and(page.locator('[data-foundry-mode="dark"]')).last().waitFor();
+  assert.equal(await page.locator("#public-color-mode").inputValue(), "dark");
   await page.locator("#public-palette").selectOption("gold");
   await submitSuccess("Save palette");
+  await page.getByRole("link", { name: "Back to themes", exact: true }).click();
+  await page.waitForURL(baseUrl + "/admin/appearance");
   await previews.and(page.locator('[data-foundry="gold"]')).last().waitFor();
   assert.deepEqual(await previews.evaluateAll((nodes) => nodes.map((node) => [
     node.dataset.foundry, getComputedStyle(node).colorScheme,

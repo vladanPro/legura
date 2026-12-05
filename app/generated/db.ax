@@ -380,6 +380,7 @@ export type LeguraPublicThemeRow {
   theme: String
   color_mode: String
   palette: String
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraPublicThemeCreateInput {
@@ -387,6 +388,7 @@ export type LeguraPublicThemeCreateInput {
   theme: String
   color_mode: Optional<String>
   palette: Optional<String>
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraPublicThemeUpdateInput {
@@ -394,6 +396,7 @@ export type LeguraPublicThemeUpdateInput {
   theme: Optional<String>
   color_mode: Optional<String>
   palette: Optional<String>
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraUsersRow {
