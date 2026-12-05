@@ -1,5 +1,6 @@
 import { Button } from "@axonyx/ui/foundry/Button"
 import { Card } from "@axonyx/ui/foundry/Card"
+import { Input } from "@axonyx/ui/foundry/Input"
 import { Select } from "@axonyx/ui/foundry/Select"
 import { AdminFrame } from "@/components/AdminFrame"
 import { AdminPageHeader } from "@/components/AdminPageHeader"
@@ -9,7 +10,7 @@ page Customize() {
   data administrator: Administrator = loadAdministrator()
   data appearance: PublicAppearance = loadPublicAppearance()
   data homepage: HomepageSettings = loadHomepageSettings()
-  data identity: PublicSiteIdentity = loadPublicSiteIdentity()
+  data branding: SiteBranding = loadSiteBranding()
   return ASX {
     <AdminFrame section="appearance">
       <AdminPageHeader
@@ -21,6 +22,63 @@ page Customize() {
       </AdminPageHeader>
       <div class="legura-customize-grid">
         <div class="legura-customize-controls">
+          <Card title="Site identity">
+            <form
+              method="post"
+              action={action SaveSiteIdentity}
+              class="legura-form"
+              data-ax-retain-fields="site_title,tagline,site_icon"
+            >
+              <label for="site_title">Site Title</label>
+              <Input
+                id="site_title"
+                name="site_title"
+                type="text"
+                value={branding.site_title}
+                maxlength="120"
+                required="true"
+                describedBy="site_title-error"
+              />
+              <p
+                id="site_title-error"
+                class="ax-field__error"
+                data-ax-field-error="site_title"
+                aria-live="polite"
+              ></p>
+              <label for="tagline">Tagline</label>
+              <Input
+                id="tagline"
+                name="tagline"
+                type="text"
+                value={branding.tagline}
+                maxlength="160"
+                describedBy="tagline-error"
+              />
+              <p
+                id="tagline-error"
+                class="ax-field__error"
+                data-ax-field-error="tagline"
+                aria-live="polite"
+              ></p>
+              <label for="site_icon">Site Icon</label>
+              <Input
+                id="site_icon"
+                name="site_icon"
+                type="text"
+                value={branding.site_icon}
+                maxlength="256"
+                describedBy="site_icon-error site_icon-hint"
+              />
+              <p id="site_icon-hint" class="legura-hint">Public header icon. Enter a path to an existing image, such as /favicon.png, or leave blank for the Legura icon.</p>
+              <p
+                id="site_icon-error"
+                class="ax-field__error"
+                data-ax-field-error="site_icon"
+                aria-live="polite"
+              ></p>
+              <Button type="submit" variant="primary">Save site identity</Button>
+            </form>
+          </Card>
           <Card title="Homepage">
             <p id="homepage-hint">Show your latest post or choose a published page. An unpublished or trashed page falls back to the latest post.</p>
             <form method="post" action={action SetHomepage} class="legura-form">
@@ -89,7 +147,9 @@ page Customize() {
           finish={appearance.finish}
           palette={appearance.resolved_palette}
           colorMode={appearance.color_mode}
-          siteTitle={identity.title}
+          siteTitle={branding.site_title}
+          siteIcon={branding.preview_icon}
+          tagline={branding.tagline}
           homepage={homepage.page_title ?? "Latest posts"}
         />
       </div>

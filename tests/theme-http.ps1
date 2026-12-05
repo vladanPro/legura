@@ -3,6 +3,8 @@ $customize = '/admin/appearance/customize'
 $modeAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetPublicColorMode'
 $paletteAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetPublicPalette'
 $homepageAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SetHomepage'
+$identityAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SaveSiteIdentity'
+$contactAction = '/__axonyx/action?path=%2Fadmin%2Fsettings&name=SaveSiteContact'
 
 function Assert-PublicTheme {
   param([string]$Expected, [string]$Mode = 'light', [string]$Palette = '')
@@ -160,3 +162,20 @@ Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=' -Headers $ses
 if ($LASTEXITCODE -ne 0) { throw 'Latest posts did not clear the selected page' }
 Write-Host 'Legura public themes HTTP passed: Classic, Alloy, Legura, authorization, CSRF, independent overrides and restart persistence.'
 Write-Host 'Legura Customize HTTP passed: published homepage selection, restart persistence, safe fallback and reset.'
+$contactForm = 'legura_url=https%3A%2F%2Fadmin.example.test&site_address=https%3A%2F%2Fpublic.example.test&admin_email=fixture-contact%40example.test'
+$identityForm = 'site_title=Workshop+journal&tagline=Built+in+Legura&site_icon=%2Flegura-mark.svg'
+Invoke-Request -Path $contactAction -Method POST -Body $contactForm -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $identityAction -Method POST -Body $identityForm -Headers (Get-Proof) -Status 403 | Out-Null
+Invoke-Request -Path $identityAction -Method POST -Body $identityForm -Headers @{ Cookie = $cookie; Origin = $baseUrl } -Status 403 | Out-Null
+Invoke-Request -Path $identityAction -Method POST -Body 'site_title=Not+saved&site_icon=%2F%2Felsewhere.test%2Ficon.png' -Headers $sessionProof -Status 422 | Out-Null
+if ((Invoke-Request -Path '/').Body.Contains('Not saved')) { throw 'Rejected branding was persisted' }
+Invoke-Request -Path $identityAction -Method POST -Body $identityForm -Headers $sessionProof -Status 303 | Out-Null
+$branding = Invoke-Request -Path $customize -Headers @{ Cookie = $cookie }
+$contact = Invoke-Request -Path '/admin/settings' -Headers @{ Cookie = $cookie }
+$homepageResponse = Invoke-Request -Path '/'
+if (!$branding.Body.Contains('Workshop journal') -or !$branding.Body.Contains('Built in Legura') -or
+    $branding.Body.Contains('fixture-contact@example.test') -or !$contact.Body.Contains('fixture-contact@example.test') -or
+    !$homepageResponse.Body.Contains('Workshop journal') -or !$homepageResponse.Body.Contains('Built in Legura')) {
+  throw 'Branding and operational settings did not remain independent'
+}
+Write-Host 'Legura Customize identity HTTP passed: imports no contact data, rejects invalid icon paths and renders saved branding.'
