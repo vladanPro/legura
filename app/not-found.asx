@@ -2,6 +2,9 @@ import { BackofficeFrame } from "@/components/BackofficeFrame"
 
 page NotFound() {
   return ASX {
+    <Head>
+      <Link rel="icon" href="/legura-mark.svg" type="image/svg+xml" />
+    </Head>
     <BackofficeFrame>
       <section class="legura-route-fallback" aria-labelledby="legura-not-found-title">
         <p class="legura-route-fallback__code">404 / PAGE NOT FOUND</p>

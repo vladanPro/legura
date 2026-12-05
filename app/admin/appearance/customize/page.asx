@@ -69,7 +69,7 @@ page Customize() {
                 maxlength="256"
                 describedBy="site_icon-error site_icon-hint"
               />
-              <p id="site_icon-hint" class="legura-hint">Public header icon. Enter a path to an existing image, such as /favicon.png, or leave blank for the Legura icon.</p>
+              <p id="site_icon-hint" class="legura-hint">Shown on the public site and in its browser tab. Enter a path to an existing image, such as /favicon.png, or leave blank for the Legura icon.</p>
               <p
                 id="site_icon-error"
                 class="ax-field__error"

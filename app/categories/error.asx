@@ -2,6 +2,9 @@ import { PublicFrame } from "@/components/PublicFrame"
 
 page PublicCategoryError() {
   return ASX {
+    <Head>
+      <Link rel="icon" href="/legura-mark.svg" type="image/svg+xml" />
+    </Head>
     <PublicFrame>
       <section class="legura-route-fallback" aria-labelledby="category-error-title">
         <p class="legura-route-fallback__code">PAGE UNAVAILABLE</p>

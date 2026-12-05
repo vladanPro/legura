@@ -6,6 +6,16 @@ $homepageAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=
 $identityAction = '/__axonyx/action?path=%2Fadmin%2Fappearance%2Fcustomize&name=SaveSiteIdentity'
 $contactAction = '/__axonyx/action?path=%2Fadmin%2Fsettings&name=SaveSiteContact'
 
+function Assert-Favicon {
+  param([string]$Body, [string]$Expected)
+  $head = $Body.Split('</head>')[0]
+  $icons = [regex]::Matches($head, '<link(?=[^>]*\brel="icon")[^>]*>')
+  $href = '\bhref="' + [regex]::Escape($Expected) + '"'
+  if ($icons.Count -ne 1 -or $icons[0].Value -notmatch $href) {
+    throw "Expected exactly one favicon at $Expected"
+  }
+}
+
 function Assert-PublicTheme {
   param([string]$Expected, [string]$Mode = 'light', [string]$Palette = '')
   if (!$Palette) { $Palette = if ($Expected -in @('editorial', 'legura')) { 'bronze' } else { 'silver' } }
@@ -35,6 +45,7 @@ function Assert-ThemePreviews {
 }
 
 Assert-PublicTheme -Expected 'default'
+Assert-Favicon -Body (Invoke-Request -Path '/').Body -Expected '/legura-mark.svg'
 Invoke-Request -Path '/admin/appearance' -Status 403 | Out-Null
 Invoke-Request -Path $customize -Status 403 | Out-Null
 Invoke-Request -Path $themeAction -Method POST -Body 'theme=editorial' -Headers (Get-Proof) -Status 403 | Out-Null
@@ -163,7 +174,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Latest posts did not clear the selected page' 
 Write-Host 'Legura public themes HTTP passed: Classic, Alloy, Legura, authorization, CSRF, independent overrides and restart persistence.'
 Write-Host 'Legura Customize HTTP passed: published homepage selection, restart persistence, safe fallback and reset.'
 $contactForm = 'legura_url=https%3A%2F%2Fadmin.example.test&site_address=https%3A%2F%2Fpublic.example.test&admin_email=fixture-contact%40example.test'
-$identityForm = 'site_title=Workshop+journal&tagline=Built+in+Legura&site_icon=%2Flegura-mark.svg'
+$identityForm = 'site_title=Workshop+journal&tagline=Built+in+Legura&site_icon=%2Fassets%2Fworkshop-icon.png'
 Invoke-Request -Path $contactAction -Method POST -Body $contactForm -Headers $sessionProof -Status 303 | Out-Null
 Invoke-Request -Path $identityAction -Method POST -Body $identityForm -Headers (Get-Proof) -Status 403 | Out-Null
 Invoke-Request -Path $identityAction -Method POST -Body $identityForm -Headers @{ Cookie = $cookie; Origin = $baseUrl } -Status 403 | Out-Null
@@ -179,3 +190,12 @@ if (!$branding.Body.Contains('Workshop journal') -or !$branding.Body.Contains('B
   throw 'Branding and operational settings did not remain independent'
 }
 Write-Host 'Legura Customize identity HTTP passed: imports no contact data, rejects invalid icon paths and renders saved branding.'
+foreach ($path in @('/', '/posts', '/categories')) {
+  Assert-Favicon -Body (Invoke-Request -Path $path).Body -Expected '/assets/workshop-icon.png'
+}
+Assert-Favicon -Body $contact.Body -Expected '/legura-mark.svg'
+Assert-Favicon -Body (Invoke-Request -Path '/login').Body -Expected '/legura-mark.svg'
+Assert-Favicon -Body (Invoke-Request -Path '/posts/not-a-real-story' -Status 404).Body -Expected '/legura-mark.svg'
+Invoke-Request -Path $identityAction -Method POST -Body 'site_title=Workshop+journal&tagline=Built+in+Legura&site_icon=' -Headers $sessionProof -Status 303 | Out-Null
+Assert-Favicon -Body (Invoke-Request -Path '/').Body -Expected '/legura-mark.svg'
+Write-Host 'Legura favicon HTTP passed: saved public icon, unchanged backoffice and fallback after clearing.'
