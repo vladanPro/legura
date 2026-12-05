@@ -133,6 +133,10 @@ foreach ($id in @('draft-proof', 'trash-proof', 'missing-proof')) {
   Invoke-Request -Path $homepageAction -Method POST -Body "page_id=$id" -Headers $sessionProof -Status 422 | Out-Null
 }
 Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=homepage-proof' -Headers $sessionProof -Status 303 | Out-Null
+$customizer = Invoke-Request -Path $customize -Headers @{ Cookie = $cookie }
+if ($customizer.Body -notmatch 'class="legura-theme-preview__headline">\s*Welcome fixture\s*<') {
+  throw 'Saved preview did not show the selected homepage'
+}
 $homepageResponse = Invoke-Request -Path '/'
 if (!$homepageResponse.Body.Contains('Homepage public body') -or $homepageResponse.Body.Contains('Latest post fixture')) {
   throw 'Selected page was not rendered as the homepage'
@@ -146,6 +150,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot unpublish the isolated homepage' }
 $homepageResponse = Invoke-Request -Path '/'
 if ($homepageResponse.Body.Contains('Homepage public body') -or !$homepageResponse.Body.Contains('Latest post fixture')) {
   throw 'Unpublished homepage did not safely fall back'
+}
+$customizer = Invoke-Request -Path $customize -Headers @{ Cookie = $cookie }
+if ($customizer.Body -notmatch 'class="legura-theme-preview__headline">\s*Latest posts\s*<') {
+  throw 'Saved preview did not follow the public homepage fallback'
 }
 Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=' -Headers $sessionProof -Status 303 | Out-Null
 & $python.Source -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute("SELECT homepage_page_id FROM legura_public_theme WHERE id=1").fetchone() == (None,); d.execute("DELETE FROM legura_pages WHERE id IN (?, ?, ?)", ("homepage-proof", "draft-proof", "trash-proof")); d.execute("DELETE FROM legura_posts WHERE id = ?", ("latest-proof",)); d.commit()' $db
