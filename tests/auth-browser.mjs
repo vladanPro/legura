@@ -244,6 +244,14 @@ try {
   await page.locator("p").filter({ hasText: email }).waitFor();
   const adminNav = page.getByRole('navigation', { name: 'Administration', exact: true });
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
+  const sidebarBrand = page.locator('.legura-sidebar-brand');
+  assert.equal(await sidebarBrand.getAttribute('href'), '/');
+  assert.equal(await sidebarBrand.locator('img').getAttribute('src'), '/legura-mark.svg');
+  assert.equal(await page.locator('.legura-header > .legura-brand').isVisible(), false);
+  const headerEdges = await page.evaluate(() =>
+    ['.legura-header', '.ax-layout-sidebar__header'].map(selector =>
+      document.querySelector(selector).getBoundingClientRect().bottom));
+  assert.ok(Math.abs(headerEdges[0] - headerEdges[1]) <= 1, 'Desktop header dividers must align');
   assert.equal(await page.getByRole('main').count(), 1, 'Admin shell must not add a second main landmark');
   const session = (await context.cookies()).filter((cookie) => cookie.httpOnly);
   assert.ok(session.length > 0, "No private session cookie after setup");

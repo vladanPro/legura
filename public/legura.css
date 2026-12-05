@@ -4,6 +4,8 @@
 .legura-header a { font-size: 1.5rem; font-weight: 700; }
 .legura-brand { display: inline-flex; align-items: center; gap: 0.7rem; width: fit-content; }
 .legura-brand img { display: block; flex: none; width: 2.25rem; height: 2.25rem; }
+.legura-app:has(.legura-admin-shell) .legura-header > .legura-brand { display: none; }
+.legura-sidebar-brand { min-height: 2.75rem; color: var(--ax-text); font-size: 1.125rem; font-weight: 700; text-decoration: none; }
 .legura-mode-picker { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
 .legura-mode-picker[hidden] { display: none; }
 .legura-mode-picker .ax-select { min-height: 2.75rem; width: auto; }
@@ -65,7 +67,15 @@
 @media (min-width: 821px) {
   .legura-app:has(.legura-admin-shell) {
     --legura-admin-rail-width: 14rem;
+    --legura-admin-header-height: 6rem;
     padding-inline-start: var(--legura-admin-rail-width);
+  }
+  .legura-app:has(.legura-admin-shell) .legura-header,
+  .legura-admin-shell .ax-layout-sidebar__header {
+    box-sizing: border-box;
+    min-block-size: var(--legura-admin-header-height);
+    padding-block: 0;
+    align-items: center;
   }
   .ax-app-shell.legura-admin-shell { grid-template-columns: minmax(0, 1fr); }
   .legura-admin-shell > .ax-layout-sidebar {
@@ -74,6 +84,7 @@
     inset-inline-start: 0;
     inline-size: var(--legura-admin-rail-width);
     min-height: 0;
+    padding-block-start: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     z-index: 10;
