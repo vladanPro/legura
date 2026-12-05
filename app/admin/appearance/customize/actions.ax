@@ -1,3 +1,14 @@
+action SaveSiteIdentity(site_title: String, tagline: String = "", site_icon: String = "") {
+  data administrator = loadAdministrator()
+  data checked = Native.call("legura.settings.validate_identity", { site_title: input.site_title, tagline: input.tagline, site_icon: input.site_icon })
+  require checked.valid else invalid(checked.errors)
+  transaction {
+    db.legura_installation.where({ id: 1 }).update({ site_name: checked.values.site_title })
+    db.legura_general_settings.where({ id: 1 }).update({ tagline: checked.values.tagline, site_icon: checked.values.site_icon })
+  }
+  return redirect("/admin/appearance/customize")
+}
+
 action SetHomepage(page_id: String) {
   data administrator = loadAdministrator()
   data choice = db.query("SELECT (SELECT id FROM legura_pages WHERE id = NULLIF(?, '') AND status = 'published' AND trashed = 0) AS page_id", input.page_id)
