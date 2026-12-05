@@ -12,8 +12,20 @@ Alloy keep the historical `default` and `editorial` IDs. The selected theme is s
 singleton `legura_public_theme` database row. An administrator selects it at
 `/admin/appearance` using **Activate**; the choice takes effect on the next
 public request and survives a restart. Explicit public mode and palette
-settings stay in place. Before downgrading to a release without Legura,
+settings stay in place. Manage those settings and the homepage under
+**Appearance → Customize**. The homepage can show the latest post or a chosen
+published page. Drafted, trashed, or deleted pages are never rendered at the
+homepage, which falls back to the latest post. Before downgrading to a release without Legura,
 activate Classic or Alloy; the downgrade rejects an active Legura bundle.
+Manage the public site title, tagline and site icon in Customize as well.
+The site icon is used in the public frame and its browser tab; the administration
+keeps the Legura icon.
+**Choose site icon from Media** makes only the selected library image available
+as the public icon. Replacing or clearing that selection revokes the old icon
+URL without deleting the file. If the selected image is deleted from Media,
+Legura uses the configured fallback path or its built-in icon.
+Site addresses and the administration email stay in Settings. The Customize
+preview shows saved settings; use **View public site** to see the full page.
 The backoffice keeps its Silver + Classic frame and
 its independent Light/Dark preference. The appearance script and picker target
 only `.legura-app`, never `.legura-public`. A saved backoffice Dark preference

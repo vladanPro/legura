@@ -9,7 +9,10 @@ component AdminFrame(section = "overview", showAdmin = true, showContent = true)
     <AppShell class="legura-admin-shell" mode="embedded" railWidth="sm">
       <Sidebar slot="sidebar" label="Administration navigation" collapsible="true" open="true">
         <SidebarHeader slot="header">
-          <strong>Workspace</strong>
+          <a class="legura-brand legura-sidebar-brand" href="/">
+            <img src="/legura-mark.svg" alt="" width="36" height="36" />
+            Legura
+          </a>
         </SidebarHeader>
         <nav class="legura-admin-nav" aria-label="Administration">
           <If when={showAdmin}>

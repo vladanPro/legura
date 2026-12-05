@@ -72,6 +72,7 @@ export type LeguraGeneralSettingsRow {
   date_format: String
   time_format: String
   week_start: Int
+  site_icon_media_id: Optional<String>
 }
 
 export type LeguraGeneralSettingsCreateInput {
@@ -85,6 +86,7 @@ export type LeguraGeneralSettingsCreateInput {
   date_format: Optional<String>
   time_format: Optional<String>
   week_start: Optional<Int>
+  site_icon_media_id: Optional<String>
 }
 
 export type LeguraGeneralSettingsUpdateInput {
@@ -98,6 +100,7 @@ export type LeguraGeneralSettingsUpdateInput {
   date_format: Optional<String>
   time_format: Optional<String>
   week_start: Optional<Int>
+  site_icon_media_id: Optional<String>
 }
 
 export type LeguraInstallationRow {
@@ -380,6 +383,7 @@ export type LeguraPublicThemeRow {
   theme: String
   color_mode: String
   palette: String
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraPublicThemeCreateInput {
@@ -387,6 +391,7 @@ export type LeguraPublicThemeCreateInput {
   theme: String
   color_mode: Optional<String>
   palette: Optional<String>
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraPublicThemeUpdateInput {
@@ -394,6 +399,7 @@ export type LeguraPublicThemeUpdateInput {
   theme: Optional<String>
   color_mode: Optional<String>
   palette: Optional<String>
+  homepage_page_id: Optional<String>
 }
 
 export type LeguraUsersRow {

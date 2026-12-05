@@ -1,0 +1,13 @@
+action SetSiteIcon(media_id: String) {
+  data administrator = loadAdministrator()
+  data available = Native.call("legura.site_icon.can_select", { administrator_id: administrator.id, media_id: input.media_id })
+  require available else invalid({ media_id: "Choose an available library image." })
+  db.legura_general_settings.where({ id: 1 }).update({ site_icon_media_id: input.media_id })
+  return redirect("/admin/appearance/customize")
+}
+
+action ClearSiteIcon() {
+  data administrator = loadAdministrator()
+  db.legura_general_settings.where({ id: 1 }).update({ site_icon_media_id: null })
+  return redirect("/admin/appearance/customize")
+}

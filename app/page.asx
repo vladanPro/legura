@@ -6,10 +6,14 @@ page Home() {
   data navigation: PublicNavigation = loadPublicNavigation()
   data language: PublicLocale = loadPublicLocale(query.lang ?? "")
   data identity: PublicSiteIdentity = loadPublicSiteIdentity()
+  data homepage: HomePage = loadHomePage()
   data posts: HomePost[] = loadHomePosts()
   data contentLanguage: String = loadSiteContentLanguage()
   const translate = I18n.withLocale(language.locale)
   return ASX {
+    <Head>
+      <Link rel="icon" href={identity.icon} />
+    </Head>
     <PublicFrame
       theme={appearance.theme}
       finish={appearance.finish}
@@ -27,23 +31,31 @@ page Home() {
       tagline={identity.tagline}
       icon={identity.icon}
     >
-      <section aria-labelledby="legura-home-title">
-        <h1 id="legura-home-title">{identity.title}</h1>
-        <If when={identity.tagline == ""}>
-          <Copy>{translate("public.home.intro")}</Copy>
-        </If>
-        <If when={identity.tagline != ""}>
-          <Copy>{identity.tagline}</Copy>
-        </If>
-      </section>
-      <Each items={posts} as="post">
-        <article class="legura-story legura-home-post" lang={contentLanguage}>
-          <h2>
-            <a href={"/posts/" + post.slug + language.suffix}>{post.title}</a>
-          </h2>
-          <div class="legura-story__body">{post.excerpt}</div>
+      <If when={homepage.id != ""}>
+        <article class="legura-story" lang={contentLanguage}>
+          <h1>{homepage.title}</h1>
+          <div class="legura-story__body">{homepage.body}</div>
         </article>
-      </Each>
+      </If>
+      <If when={homepage.id == ""}>
+        <section aria-labelledby="legura-home-title">
+          <h1 id="legura-home-title">{identity.title}</h1>
+          <If when={identity.tagline == ""}>
+            <Copy>{translate("public.home.intro")}</Copy>
+          </If>
+          <If when={identity.tagline != ""}>
+            <Copy>{identity.tagline}</Copy>
+          </If>
+        </section>
+        <Each items={posts} as="post">
+          <article class="legura-story legura-home-post" lang={contentLanguage}>
+            <h2>
+              <a href={"/posts/" + post.slug + language.suffix}>{post.title}</a>
+            </h2>
+            <div class="legura-story__body">{post.excerpt}</div>
+          </article>
+        </Each>
+      </If>
     </PublicFrame>
   }
 }

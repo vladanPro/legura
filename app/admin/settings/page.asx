@@ -14,60 +14,13 @@ page Settings() {
         title="Settings"
         description="Manage the public site and check which services are configured."
       />
-      <Card title="Site identity">
+      <Card title="Site addresses and contact">
         <form
           method="post"
-          action={action SaveSiteIdentity}
+          action={action SaveSiteContact}
           class="legura-form"
-          data-ax-retain-fields="site_title,tagline,site_icon,legura_url,site_address,admin_email"
+          data-ax-retain-fields="legura_url,site_address,admin_email"
         >
-          <label for="site_title">Site Title</label>
-          <Input
-            id="site_title"
-            name="site_title"
-            type="text"
-            value={settings.site_title}
-            maxlength="120"
-            required="true"
-            describedBy="site_title-error"
-          />
-          <p
-            id="site_title-error"
-            class="ax-field__error"
-            data-ax-field-error="site_title"
-            aria-live="polite"
-          ></p>
-          <label for="tagline">Tagline</label>
-          <Input
-            id="tagline"
-            name="tagline"
-            type="text"
-            value={settings.tagline}
-            maxlength="160"
-            describedBy="tagline-error"
-          />
-          <p
-            id="tagline-error"
-            class="ax-field__error"
-            data-ax-field-error="tagline"
-            aria-live="polite"
-          ></p>
-          <label for="site_icon">Site Icon</label>
-          <Input
-            id="site_icon"
-            name="site_icon"
-            type="text"
-            value={settings.site_icon}
-            maxlength="256"
-            describedBy="site_icon-error site_icon-hint"
-          />
-          <p id="site_icon-hint" class="legura-hint">Public header icon. Enter a path to an existing image, such as /favicon.png, or leave blank for the Legura icon.</p>
-          <p
-            id="site_icon-error"
-            class="ax-field__error"
-            data-ax-field-error="site_icon"
-            aria-live="polite"
-          ></p>
           <label for="legura_url">Legura URL</label>
           <Input
             id="legura_url"
@@ -117,7 +70,7 @@ page Settings() {
             data-ax-field-error="admin_email"
             aria-live="polite"
           ></p>
-          <button type="submit" class="ax-button" data-variant="primary">Save site identity</button>
+          <button type="submit" class="ax-button" data-variant="primary">Save addresses and contact</button>
         </form>
       </Card>
       <Card title="Membership">
@@ -206,8 +159,9 @@ page Settings() {
       </Card>
       <Grid cols="2" colsMobile="1" gap="md">
         <Card title="Appearance">
-          <p>Choose the public layout, color mode and palette.</p>
+          <p>Choose a public theme or customize the site identity, homepage and colors.</p>
           <a class="ax-button" data-variant="secondary" href="/admin/appearance">Open Appearance</a>
+          <a class="ax-button" data-variant="secondary" href="/admin/appearance/customize">Customize public site</a>
         </Card>
         <Card title="Navigation">
           <p>Choose the pages in your public header and footer menus.</p>

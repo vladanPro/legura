@@ -2,6 +2,9 @@ import { BackofficeFrame } from "@/components/BackofficeFrame"
 
 page AdminLayout() {
   return ASX {
+    <Head>
+      <Link rel="icon" href="/legura-mark.svg" type="image/svg+xml" />
+    </Head>
     <BackofficeFrame>
       <Slot />
     </BackofficeFrame>

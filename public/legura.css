@@ -4,6 +4,8 @@
 .legura-header a { font-size: 1.5rem; font-weight: 700; }
 .legura-brand { display: inline-flex; align-items: center; gap: 0.7rem; width: fit-content; }
 .legura-brand img { display: block; flex: none; width: 2.25rem; height: 2.25rem; }
+.legura-app:has(.legura-admin-shell) .legura-header > .legura-brand { display: none; }
+.legura-sidebar-brand { min-height: 2.75rem; color: var(--ax-text); font-size: 1.125rem; font-weight: 700; text-decoration: none; }
 .legura-mode-picker { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
 .legura-mode-picker[hidden] { display: none; }
 .legura-mode-picker .ax-select { min-height: 2.75rem; width: auto; }
@@ -40,6 +42,9 @@
 .legura-theme-card__header .ax-badge { border-color: var(--ax-link); color: var(--ax-link); font-weight: 600; }
 .legura-theme-preview { min-height: 8.5rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); }
 .legura-theme-preview__header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.5rem; padding: 0.45rem 0.65rem; border-bottom: 1px solid var(--ax-border); color: var(--ax-text-soft); font-size: 0.65rem; font-weight: 600; }
+.legura-theme-preview__brand { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.legura-theme-preview__brand img { flex: none; object-fit: contain; }
+.legura-theme-preview__tagline { margin: 0 0 0.5rem; font-size: 0.7rem; color: var(--ax-text-muted); }
 .legura-theme-preview__body { margin-inline: auto; padding: 0.55rem 0.65rem 0.65rem; }
 .legura-theme-preview[data-foundry-style='classic'] .legura-theme-preview__body { max-width: 75%; text-align: center; }
 .legura-theme-preview[data-foundry-style='legura'] .legura-theme-preview__body { max-width: 90%; }
@@ -48,6 +53,17 @@
 .legura-theme-preview__grid { display: grid; gap: 0.35rem; }
 .legura-theme-preview[data-foundry-style='alloy'] .legura-theme-preview__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .legura-theme-preview__story { border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); padding: 0.4rem; background: var(--ax-surface); color: var(--ax-link); font-size: 0.7rem; overflow-wrap: anywhere; }
+.legura-customize-grid, .legura-customize-controls { display: grid; gap: 1.5rem; }
+.legura-customize-grid { align-items: start; grid-template-columns: minmax(0, 1fr); }
+.legura-customize-grid > * { min-width: 0; }
+.legura-customize-preview { overflow-wrap: anywhere; }
+.legura-customize-preview__details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 1rem; row-gap: 0.5rem; margin: 0; }
+.legura-customize-preview__details dt { color: var(--ax-text-muted); }
+.legura-customize-preview__details dd { margin: 0; font-weight: 600; }
+.legura-customize-preview__value { text-transform: capitalize; }
+@media (min-width: 1100px) {
+  .legura-customize-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
 .legura-route-fallback { display: grid; justify-items: start; gap: 1rem; padding: clamp(1.5rem, 5vw, 3rem); border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface); }
 .legura-route-fallback > * { margin: 0; }
 .legura-route-fallback p:not(.legura-route-fallback__code) { line-height: 1.6; color: var(--ax-text-muted); }
@@ -65,7 +81,15 @@
 @media (min-width: 821px) {
   .legura-app:has(.legura-admin-shell) {
     --legura-admin-rail-width: 14rem;
+    --legura-admin-header-height: 6rem;
     padding-inline-start: var(--legura-admin-rail-width);
+  }
+  .legura-app:has(.legura-admin-shell) .legura-header,
+  .legura-admin-shell .ax-layout-sidebar__header {
+    box-sizing: border-box;
+    min-block-size: var(--legura-admin-header-height);
+    padding-block: 0;
+    align-items: center;
   }
   .ax-app-shell.legura-admin-shell { grid-template-columns: minmax(0, 1fr); }
   .legura-admin-shell > .ax-layout-sidebar {
@@ -74,6 +98,7 @@
     inset-inline-start: 0;
     inline-size: var(--legura-admin-rail-width);
     min-height: 0;
+    padding-block-start: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     z-index: 10;

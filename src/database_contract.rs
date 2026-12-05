@@ -115,6 +115,16 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261203000000_022_site_starter/up.sql"),
         include_str!("../db/migrations/20261203000000_022_site_starter/down.sql"),
     ),
+    (
+        "20261205000000_023",
+        include_str!("../db/migrations/20261205000000_023_homepage/up.sql"),
+        include_str!("../db/migrations/20261205000000_023_homepage/down.sql"),
+    ),
+    (
+        "20261205010000_024",
+        include_str!("../db/migrations/20261205010000_024_site_icon_media/up.sql"),
+        include_str!("../db/migrations/20261205010000_024_site_icon_media/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -154,6 +164,8 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261119000000_020" => "post_categories",
                 "20261122000000_021" => "public_theme_bundles",
                 "20261203000000_022" => "site_starter",
+                "20261205000000_023" => "homepage",
+                "20261205010000_024" => "site_icon_media",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -299,6 +311,12 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
         connection
             .prepare("SELECT menu_id, target, position, visible FROM legura_menu_routes LIMIT 0")?;
         connection.prepare("SELECT menu_id, entry_id, kind, title, status, href, position, visible FROM legura_navigation_entries LIMIT 0")?;
+    }
+    if count >= 23 {
+        connection.prepare("SELECT homepage_page_id FROM legura_public_theme LIMIT 0")?;
+    }
+    if count >= 24 {
+        connection.prepare("SELECT site_icon_media_id FROM legura_general_settings LIMIT 0")?;
     }
     Ok(count)
 }
@@ -539,6 +557,72 @@ mod tests {
         let post_count: usize =
             db.query_row("SELECT count(*) FROM legura_posts", [], |row| row.get(0))?;
         assert_eq!(post_count, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn site_icon_migration_preserves_path_and_clears_deleted_selection() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("PRAGMA foreign_keys = ON;")?;
+        for (_, up, _) in &MIGRATIONS[..23] {
+            db.execute_batch(up)?;
+        }
+        let previous_schema = schema(&db)?;
+        db.execute(
+            "UPDATE legura_general_settings SET site_icon='/custom.png'",
+            [],
+        )?;
+        let (_, up, down) = MIGRATIONS[23];
+        db.execute_batch(up)?;
+        let id = "a".repeat(64);
+        db.execute(
+            "INSERT INTO legura_media VALUES (?1, 'local-media', 'image/png', 1, 1, 1, ?1)",
+            [&id],
+        )?;
+        db.execute(
+            "UPDATE legura_general_settings SET site_icon_media_id=? WHERE id=1",
+            [&id],
+        )?;
+        db.execute("DELETE FROM legura_media WHERE id=?", [&id])?;
+        let (path, selection): (String, Option<String>) = db.query_row(
+            "SELECT site_icon, site_icon_media_id FROM legura_general_settings WHERE id=1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        assert_eq!((path.as_str(), selection), ("/custom.png", None));
+        db.execute_batch(down)?;
+        assert_eq!(schema(&db)?, previous_schema);
+        Ok(())
+    }
+
+    #[test]
+    fn homepage_migration_defaults_to_posts_and_clears_deleted_pages() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("PRAGMA foreign_keys = ON;")?;
+        for (_, up, _) in &MIGRATIONS[..22] {
+            db.execute_batch(up)?;
+        }
+        let previous_schema = schema(&db)?;
+        let (_, up, down) = MIGRATIONS[22];
+        db.execute_batch(up)?;
+        let homepage = || -> rusqlite::Result<Option<String>> {
+            db.query_row(
+                "SELECT homepage_page_id FROM legura_public_theme WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+        };
+        assert_eq!(homepage()?, None);
+        db.execute_batch(
+            "INSERT INTO legura_pages (id, title, slug, body, status)
+             VALUES ('home', 'Home', 'home', 'Welcome', 'published');
+             UPDATE legura_public_theme SET homepage_page_id = 'home' WHERE id = 1;",
+        )?;
+        assert_eq!(homepage()?.as_deref(), Some("home"));
+        db.execute_batch("DELETE FROM legura_pages WHERE id = 'home';")?;
+        assert_eq!(homepage()?, None);
+        db.execute_batch(down)?;
+        assert_eq!(schema(&db)?, previous_schema);
         Ok(())
     }
 

@@ -5,20 +5,34 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 #[derive(Deserialize, Serialize)]
-struct GeneralForm {
+struct IdentityForm {
     site_title: String,
     tagline: String,
     site_icon: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct ContactForm {
     legura_url: String,
     site_address: String,
     admin_email: String,
 }
 
 #[derive(Serialize)]
-struct CheckedForm {
+struct CheckedForm<T> {
     valid: bool,
-    values: GeneralForm,
+    values: T,
     errors: BTreeMap<&'static str, &'static str>,
+}
+
+impl<T> CheckedForm<T> {
+    fn new(values: T, errors: BTreeMap<&'static str, &'static str>) -> Self {
+        Self {
+            valid: errors.is_empty(),
+            values,
+            errors,
+        }
+    }
 }
 
 pub(crate) fn valid_address(value: &str) -> bool {
@@ -53,17 +67,10 @@ fn valid_icon(value: &str) -> bool {
                 .any(|ext| value.to_ascii_lowercase().ends_with(ext)))
 }
 
-fn validate(mut values: GeneralForm) -> CheckedForm {
-    for value in [
-        &mut values.site_title,
-        &mut values.tagline,
-        &mut values.site_icon,
-        &mut values.legura_url,
-        &mut values.site_address,
-        &mut values.admin_email,
-    ] {
-        *value = value.trim().to_owned();
-    }
+fn validate_identity(mut values: IdentityForm) -> CheckedForm<IdentityForm> {
+    values.site_title = values.site_title.trim().to_owned();
+    values.tagline = values.tagline.trim().to_owned();
+    values.site_icon = values.site_icon.trim().to_owned();
     let mut errors = BTreeMap::new();
     if values.site_title.is_empty() || values.site_title.chars().count() > 120 {
         errors.insert(
@@ -80,6 +87,14 @@ fn validate(mut values: GeneralForm) -> CheckedForm {
             "Enter a public image path on this site, such as /favicon.png.",
         );
     }
+    CheckedForm::new(values, errors)
+}
+
+fn validate_contact(mut values: ContactForm) -> CheckedForm<ContactForm> {
+    values.legura_url = values.legura_url.trim().to_owned();
+    values.site_address = values.site_address.trim().to_owned();
+    values.admin_email = values.admin_email.trim().to_owned();
+    let mut errors = BTreeMap::new();
     if values.admin_email.len() > 254 || !axonyx_runtime::validation::email(&values.admin_email) {
         errors.insert("admin_email", "Enter a valid email address.");
     }
@@ -94,16 +109,16 @@ fn validate(mut values: GeneralForm) -> CheckedForm {
             );
         }
     }
-    CheckedForm {
-        valid: errors.is_empty(),
-        values,
-        errors,
-    }
+    CheckedForm::new(values, errors)
 }
 
 pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
-    registry.register("legura.settings.validate", |input: GeneralForm| {
-        serde_json::to_value(validate(input))
+    registry.register(
+        "legura.settings.validate_identity",
+        |input: IdentityForm| serde_json::to_value(validate_identity(input)),
+    )?;
+    registry.register("legura.settings.validate_contact", |input: ContactForm| {
+        serde_json::to_value(validate_contact(input))
     })
 }
 

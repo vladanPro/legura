@@ -1,0 +1,33 @@
+action SaveSiteIdentity(site_title: String, tagline: String = "", site_icon: String = "") {
+  data administrator = loadAdministrator()
+  data checked = Native.call("legura.settings.validate_identity", { site_title: input.site_title, tagline: input.tagline, site_icon: input.site_icon })
+  require checked.valid else invalid(checked.errors)
+  transaction {
+    db.legura_installation.where({ id: 1 }).update({ site_name: checked.values.site_title })
+    db.legura_general_settings.where({ id: 1 }).update({ tagline: checked.values.tagline, site_icon: checked.values.site_icon })
+  }
+  return redirect("/admin/appearance/customize")
+}
+
+action SetHomepage(page_id: String) {
+  data administrator = loadAdministrator()
+  data choice = db.query("SELECT (SELECT id FROM legura_pages WHERE id = NULLIF(?, '') AND status = 'published' AND trashed = 0) AS page_id", input.page_id)
+  data selected = choice[0]["page_id"]
+  require input.page_id == "" || selected != null else invalid({ page_id: "Choose a published page." })
+  db.legura_public_theme.where({ id: 1 }).update({ homepage_page_id: selected })
+  return redirect("/admin/appearance/customize")
+}
+
+action SetPublicColorMode(color_mode: String) {
+  data administrator = loadAdministrator()
+  require input.color_mode == "light" || input.color_mode == "dark" else invalid({ color_mode: "Choose Light or Dark." })
+  db.legura_public_theme.where({ id: 1 }).update({ color_mode: input.color_mode })
+  return redirect("/admin/appearance/customize")
+}
+
+action SetPublicPalette(palette: String) {
+  data administrator = loadAdministrator()
+  require input.palette == "theme" || input.palette == "silver" || input.palette == "bronze" || input.palette == "gold" else invalid({ palette: "Choose Theme default, Silver, Bronze, or Gold." })
+  db.legura_public_theme.where({ id: 1 }).update({ palette: input.palette })
+  return redirect("/admin/appearance/customize")
+}

@@ -222,12 +222,12 @@ jobs:
           prior_root="$RUNNER_TEMP/legura-006-linux"
           gh release download v0.0.6-pilot.2 --repo "$GITHUB_REPOSITORY" --pattern "$prior_archive" --dir "$prior_root"
           printf '%s  %s\n' '31aaab1ac3d9b01b67fdaa578abf63d71abc358ada7739defc803e06b6bf0450' "$prior_root/$prior_archive" | sha256sum --check -
-          mkdir "$prior_root/package" "$RUNNER_TEMP/legura-007-linux"
+          mkdir "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux"
           tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
           set -- "$RUNNER_TEMP"/legura-clean-linux-input/*.tar.gz
           test "$#" -eq 1
-          tar -xzf "$1" -C "$RUNNER_TEMP/legura-007-linux"
-          python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-007-linux" --starter-upgrade
+          tar -xzf "$1" -C "$RUNNER_TEMP/legura-extracted-candidate-linux"
+          python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux" --starter-upgrade
       - name: Install the archive on Linux without a toolchain
         run: |
           docker build -t legura-clean-linux - <<'DOCKERFILE'
@@ -279,7 +279,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $priorRoot = Join-Path $env:RUNNER_TEMP 'legura-006-windows'
-          $candidate = Join-Path $env:RUNNER_TEMP 'legura-007-windows'
+          $candidate = Join-Path $env:RUNNER_TEMP 'legura-extracted-candidate-windows'
           $priorArchive = 'legura-0.0.6-x86_64-pc-windows-msvc.zip'
           gh release download v0.0.6-pilot.2 --repo $env:GITHUB_REPOSITORY --pattern $priorArchive --dir $priorRoot
           if ($LASTEXITCODE -ne 0) { throw 'Published Windows Pilot 2 download failed' }
@@ -292,6 +292,22 @@ jobs:
           Expand-Archive -LiteralPath $candidateZip[0].FullName -DestinationPath $candidate
           python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --starter-upgrade
           if ($LASTEXITCODE -ne 0) { throw 'Windows Pilot 2 upgrade rehearsal failed' }
+      - name: Rehearse Customize upgrade from Windows 0.0.7 Pilot 1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $priorRoot = Join-Path $env:RUNNER_TEMP 'legura-customize-prior-windows'
+          $candidate = Join-Path $env:RUNNER_TEMP 'legura-extracted-candidate-windows'
+          $priorArchive = 'legura-0.0.7-x86_64-pc-windows-msvc.zip'
+          gh release download v0.0.7-pilot.1 --repo $env:GITHUB_REPOSITORY --pattern $priorArchive --dir $priorRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Published Windows 0.0.7 Pilot 1 download failed' }
+          $priorZip = Join-Path $priorRoot $priorArchive
+          if ((Get-FileHash -LiteralPath $priorZip -Algorithm SHA256).Hash -ne '1972935b918edce52177a8b2b8fd3b3f717bd275eb0e6b40e68314efdeabbe32') { throw 'Published Windows 0.0.7 Pilot 1 digest changed' }
+          $prior = Join-Path $priorRoot 'package'
+          Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
+          python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --customize-upgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Customize upgrade rehearsal failed' }
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         with:

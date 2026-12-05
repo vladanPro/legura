@@ -235,6 +235,7 @@ try {
     assert.equal(await page.getByLabel("Setup token", { exact: true }).inputValue(), "");
   }
   await captureMobile("setup-validation");
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Setup token", { exact: true }).fill(setupToken);
   await submitSuccess("Create installation");
@@ -244,6 +245,16 @@ try {
   await page.locator("p").filter({ hasText: email }).waitFor();
   const adminNav = page.getByRole('navigation', { name: 'Administration', exact: true });
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
+  const sidebarBrand = page.locator('.legura-sidebar-brand');
+  assert.equal(await sidebarBrand.getAttribute('href'), '/');
+  assert.equal(await sidebarBrand.locator('img').getAttribute('src'), '/legura-mark.svg');
+  assert.equal(await page.locator('.legura-header > .legura-brand').isVisible(), false);
+  const headerEdges = await page.evaluate(() => ({
+    content: document.querySelector('.legura-header').getBoundingClientRect().bottom + window.scrollY,
+    sidebar: document.querySelector('.ax-layout-sidebar__header').getBoundingClientRect().bottom,
+  }));
+  assert.ok(Math.abs(headerEdges.content - headerEdges.sidebar) <= 1,
+    `Desktop header dividers must align: ${JSON.stringify(headerEdges)}`);
   assert.equal(await page.getByRole('main').count(), 1, 'Admin shell must not add a second main landmark');
   const session = (await context.cookies()).filter((cookie) => cookie.httpOnly);
   assert.ok(session.length > 0, "No private session cookie after setup");
@@ -297,11 +308,39 @@ try {
     await page.locator(".legura-theme-choices").screenshot({ path: resolve(results, `theme-previews-${width}.png`) });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("link", { name: "Customize", exact: true }).click();
+  await page.waitForURL(baseUrl + "/admin/appearance/customize");
+  assert.equal(await page.getByLabel("Your homepage displays").inputValue(), "");
+  const savedPreview = page.getByRole("complementary", { name: "Saved preview" });
+  const previewSample = savedPreview.locator(".legura-theme-preview");
+  assert.equal(await previewSample.getAttribute("data-foundry-style"), "classic");
+  assert.equal(await previewSample.getAttribute("data-foundry-mode"), "light");
+  assert.equal(await previewSample.locator(".legura-theme-preview__headline").textContent(), "Latest posts");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await previewSample.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && node.scrollWidth <= node.clientWidth;
+    }), `Saved preview overflows at ${width}px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByLabel("Site Title", { exact: true }).fill("Customized journal");
+  await page.getByLabel("Tagline", { exact: true }).fill("Notes from the workshop");
+  await page.getByLabel("Site Icon fallback path", { exact: true }).fill("/legura-mark.svg");
+  await submitSuccess("Save site identity");
+  await previewSample.getByText("Customized journal", { exact: true }).waitFor({ state: "attached" });
+  assert.equal(await previewSample.locator(".legura-theme-preview__tagline").textContent(), "Notes from the workshop");
+  assert.equal(await previewSample.locator("img").getAttribute("src"), "/legura-mark.svg");
   await page.locator("#public-color-mode").selectOption("dark");
+  assert.equal(await previewSample.getAttribute("data-foundry-mode"), "light");
   await submitSuccess("Save color mode");
-  await previews.and(page.locator('[data-foundry-mode="dark"]')).last().waitFor();
+  await previewSample.and(page.locator('[data-foundry-mode="dark"]')).waitFor();
+  assert.equal(await page.locator("#public-color-mode").inputValue(), "dark");
   await page.locator("#public-palette").selectOption("gold");
   await submitSuccess("Save palette");
+  await previewSample.and(page.locator('[data-foundry="gold"]')).waitFor();
+  await page.getByRole("link", { name: "Back to themes", exact: true }).click();
+  await page.waitForURL(baseUrl + "/admin/appearance");
   await previews.and(page.locator('[data-foundry="gold"]')).last().waitFor();
   assert.deepEqual(await previews.evaluateAll((nodes) => nodes.map((node) => [
     node.dataset.foundry, getComputedStyle(node).colorScheme,
@@ -314,6 +353,8 @@ try {
   assert.equal(await activeBadge.count(), 1);
   await navigate("/");
   await page.locator('.legura-public[data-foundry-style="legura"][data-foundry-mode="dark"][data-foundry="gold"]').waitFor();
+  await page.getByRole("heading", { name: "Customized journal", level: 1 }).waitFor();
+  await page.getByText("Notes from the workshop", { exact: true }).first().waitFor();
   await navigate("/admin/appearance");
   await adminNav.getByRole("link", { name: "Overview", exact: true }).click();
   await page.waitForURL(baseUrl + "/admin");
