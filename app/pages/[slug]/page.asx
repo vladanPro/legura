@@ -11,6 +11,7 @@ page PublicSitePage() {
   const translate = I18n.withLocale(language.locale)
   return ASX {
     <Head>
+      <Link rel="icon" href={identity.icon} />
       <Title>{entry.title + " | " + identity.title}</Title>
       <Meta name="description" content={entry.description} />
       <Link rel="canonical" href={entry.canonical} />

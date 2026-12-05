@@ -17,7 +17,9 @@ settings stay in place. Manage those settings and the homepage under
 published page. Drafted, trashed, or deleted pages are never rendered at the
 homepage, which falls back to the latest post. Before downgrading to a release without Legura,
 activate Classic or Alloy; the downgrade rejects an active Legura bundle.
-Manage the public site title, tagline and header icon in Customize as well.
+Manage the public site title, tagline and site icon in Customize as well.
+The site icon is used in the public frame and its browser tab; the administration
+keeps the Legura icon.
 Site addresses and the administration email stay in Settings. The Customize
 preview shows saved settings; use **View public site** to see the full page.
 The backoffice keeps its Silver + Classic frame and

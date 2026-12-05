@@ -11,6 +11,9 @@ page Home() {
   data contentLanguage: String = loadSiteContentLanguage()
   const translate = I18n.withLocale(language.locale)
   return ASX {
+    <Head>
+      <Link rel="icon" href={identity.icon} />
+    </Head>
     <PublicFrame
       theme={appearance.theme}
       finish={appearance.finish}

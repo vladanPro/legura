@@ -12,6 +12,7 @@ page PublicPost() {
   const translate = I18n.withLocale(language.locale)
   return ASX {
     <Head>
+      <Link rel="icon" href={identity.icon} />
       <Title>{post.title + " | " + identity.title}</Title>
       <Meta name="description" content={post.description} />
       <Link rel="canonical" href={post.canonical} />
