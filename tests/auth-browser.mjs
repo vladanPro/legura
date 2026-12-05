@@ -311,11 +311,27 @@ try {
   await page.getByRole("link", { name: "Customize", exact: true }).click();
   await page.waitForURL(baseUrl + "/admin/appearance/customize");
   assert.equal(await page.getByLabel("Your homepage displays").inputValue(), "");
+  const savedPreview = page.getByRole("complementary", { name: "Saved preview" });
+  const previewSample = savedPreview.locator(".legura-theme-preview");
+  assert.equal(await previewSample.getAttribute("data-foundry-style"), "classic");
+  assert.equal(await previewSample.getAttribute("data-foundry-mode"), "light");
+  assert.equal(await previewSample.locator(".legura-theme-preview__headline").textContent(), "Latest posts");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await previewSample.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && node.scrollWidth <= node.clientWidth;
+    }), `Saved preview overflows at ${width}px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("#public-color-mode").selectOption("dark");
+  assert.equal(await previewSample.getAttribute("data-foundry-mode"), "light");
   await submitSuccess("Save color mode");
+  await previewSample.and(page.locator('[data-foundry-mode="dark"]')).waitFor();
   assert.equal(await page.locator("#public-color-mode").inputValue(), "dark");
   await page.locator("#public-palette").selectOption("gold");
   await submitSuccess("Save palette");
+  await previewSample.and(page.locator('[data-foundry="gold"]')).waitFor();
   await page.getByRole("link", { name: "Back to themes", exact: true }).click();
   await page.waitForURL(baseUrl + "/admin/appearance");
   await previews.and(page.locator('[data-foundry="gold"]')).last().waitFor();

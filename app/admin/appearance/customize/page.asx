@@ -3,11 +3,13 @@ import { Card } from "@axonyx/ui/foundry/Card"
 import { Select } from "@axonyx/ui/foundry/Select"
 import { AdminFrame } from "@/components/AdminFrame"
 import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { CustomizerPreview } from "@/components/CustomizerPreview"
 
 page Customize() {
   data administrator: Administrator = loadAdministrator()
   data appearance: PublicAppearance = loadPublicAppearance()
   data homepage: HomepageSettings = loadHomepageSettings()
+  data identity: PublicSiteIdentity = loadPublicSiteIdentity()
   return ASX {
     <AdminFrame section="appearance">
       <AdminPageHeader
@@ -17,69 +19,80 @@ page Customize() {
         <a class="ax-button" data-variant="secondary" href="/admin/appearance">Back to themes</a>
         <a class="ax-button" data-variant="secondary" href="/">View public site</a>
       </AdminPageHeader>
-      <Card title="Homepage">
-        <p id="homepage-hint">Show your latest post or choose a published page. An unpublished or trashed page falls back to the latest post.</p>
-        <form method="post" action={action SetHomepage} class="legura-form">
-          <label for="homepage-page">Your homepage displays</label>
-          <Select id="homepage-page" name="page_id" describedBy="homepage-hint homepage-error">
-            <option value="" selected={homepage.page_id == ""}>Latest posts</option>
-            <Each items={homepage.pages} as="entry">
-              <option value={entry.id} selected={homepage.page_id == entry.id}>{entry.title}</option>
-            </Each>
-          </Select>
-          <p
-            id="homepage-error"
-            class="ax-field__error"
-            data-ax-field-error="page_id"
-            aria-live="polite"
-          ></p>
-          <Button type="submit" variant="primary">Save homepage</Button>
-        </form>
-      </Card>
-      <Card title="Public color mode">
-        <p id="public-color-mode-hint">Applies to the public site, not the admin panel. Changing the theme keeps this setting.</p>
-        <form method="post" action={action SetPublicColorMode} class="legura-form">
-          <label for="public-color-mode">Color mode</label>
-          <Select
-            id="public-color-mode"
-            name="color_mode"
-            describedBy="public-color-mode-hint public-color-mode-error"
-          >
-            <option value="light" selected={appearance.color_mode == "light"}>Light</option>
-            <option value="dark" selected={appearance.color_mode == "dark"}>Dark</option>
-          </Select>
-          <p
-            id="public-color-mode-error"
-            class="ax-field__error"
-            data-ax-field-error="color_mode"
-            aria-live="polite"
-          ></p>
-          <Button type="submit" variant="primary">Save color mode</Button>
-        </form>
-      </Card>
-      <Card title="Public palette">
-        <p id="public-palette-hint">Choose colors for the public site without changing its layout or Light/Dark mode.</p>
-        <form method="post" action={action SetPublicPalette} class="legura-form">
-          <label for="public-palette">Color palette</label>
-          <Select
-            id="public-palette"
-            name="palette"
-            describedBy="public-palette-hint public-palette-error"
-          >
-            <option value="theme" selected={appearance.palette == "theme"}>Theme default</option>
-            <option value="silver" selected={appearance.palette == "silver"}>Silver</option>
-            <option value="bronze" selected={appearance.palette == "bronze"}>Bronze</option>
-            <option value="gold" selected={appearance.palette == "gold"}>Gold</option>
-          </Select>
-          <p
-            id="public-palette-error"
-            class="ax-field__error"
-            data-ax-field-error="palette"
-            aria-live="polite"
-          ></p>
-          <Button type="submit" variant="primary">Save palette</Button>
-        </form>
-      </Card>
+      <div class="legura-customize-grid">
+        <div class="legura-customize-controls">
+          <Card title="Homepage">
+            <p id="homepage-hint">Show your latest post or choose a published page. An unpublished or trashed page falls back to the latest post.</p>
+            <form method="post" action={action SetHomepage} class="legura-form">
+              <label for="homepage-page">Your homepage displays</label>
+              <Select id="homepage-page" name="page_id" describedBy="homepage-hint homepage-error">
+                <option value="" selected={homepage.page_id == ""}>Latest posts</option>
+                <Each items={homepage.pages} as="entry">
+                  <option value={entry.id} selected={homepage.page_id == entry.id}>{entry.title}</option>
+                </Each>
+              </Select>
+              <p
+                id="homepage-error"
+                class="ax-field__error"
+                data-ax-field-error="page_id"
+                aria-live="polite"
+              ></p>
+              <Button type="submit" variant="primary">Save homepage</Button>
+            </form>
+          </Card>
+          <Card title="Public color mode">
+            <p id="public-color-mode-hint">Applies to the public site, not the admin panel. Changing the theme keeps this setting.</p>
+            <form method="post" action={action SetPublicColorMode} class="legura-form">
+              <label for="public-color-mode">Color mode</label>
+              <Select
+                id="public-color-mode"
+                name="color_mode"
+                describedBy="public-color-mode-hint public-color-mode-error"
+              >
+                <option value="light" selected={appearance.color_mode == "light"}>Light</option>
+                <option value="dark" selected={appearance.color_mode == "dark"}>Dark</option>
+              </Select>
+              <p
+                id="public-color-mode-error"
+                class="ax-field__error"
+                data-ax-field-error="color_mode"
+                aria-live="polite"
+              ></p>
+              <Button type="submit" variant="primary">Save color mode</Button>
+            </form>
+          </Card>
+          <Card title="Public palette">
+            <p id="public-palette-hint">Choose colors for the public site without changing its layout or Light/Dark mode.</p>
+            <form method="post" action={action SetPublicPalette} class="legura-form">
+              <label for="public-palette">Color palette</label>
+              <Select
+                id="public-palette"
+                name="palette"
+                describedBy="public-palette-hint public-palette-error"
+              >
+                <option value="theme" selected={appearance.palette == "theme"}>Theme default</option>
+                <option value="silver" selected={appearance.palette == "silver"}>Silver</option>
+                <option value="bronze" selected={appearance.palette == "bronze"}>Bronze</option>
+                <option value="gold" selected={appearance.palette == "gold"}>Gold</option>
+              </Select>
+              <p
+                id="public-palette-error"
+                class="ax-field__error"
+                data-ax-field-error="palette"
+                aria-live="polite"
+              ></p>
+              <Button type="submit" variant="primary">Save palette</Button>
+            </form>
+          </Card>
+        </div>
+        <CustomizerPreview
+          finish={appearance.finish}
+          palette={appearance.resolved_palette}
+          colorMode={appearance.color_mode}
+          siteTitle={identity.title}
+          homepage={homepage.page_title ?? "Latest posts"}
+        />
+      </div>
     </AdminFrame>
   }
 }

@@ -1,4 +1,4 @@
-component PublicThemePreview(finish = "classic", palette = "silver", colorMode = "light") {
+component PublicThemePreview(finish = "classic", palette = "silver", colorMode = "light", siteTitle = "Journal", headline = "Latest stories") {
   return ASX {
     <div
       class="legura-theme-preview"
@@ -8,11 +8,11 @@ component PublicThemePreview(finish = "classic", palette = "silver", colorMode =
       aria-hidden="true"
     >
       <div class="legura-theme-preview__header">
-        <span>Journal</span>
+        <span>{siteTitle}</span>
         <span>Home / Stories</span>
       </div>
       <div class="legura-theme-preview__body">
-        <div class="legura-theme-preview__headline">Latest stories</div>
+        <div class="legura-theme-preview__headline">{headline}</div>
         <div class="legura-theme-preview__grid">
           <div class="legura-theme-preview__story">Field notes</div>
           <If when={finish == "alloy"}>
