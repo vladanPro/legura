@@ -8,16 +8,24 @@ import { Input } from "@axonyx/ui/foundry/Input"
 page NewSitePage() {
   data administrator: Administrator = loadContentManager()
   data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
+  const bricktory = showBricktory && query.editor == "bricktory"
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="New page">
+        <If when={bricktory}>
+          <p>Choose a title and URL slug, then build the page in Bricktory. The page starts as a private draft.</p>
+        </If>
         <form
           method="post"
           action={action CreatePage}
           data-ax-retain-fields="title,slug,body"
           class="legura-form"
         >
-          <SitePageFields />
+          <If when={bricktory}>
+            <input type="hidden" name="editor" value="bricktory" />
+          </If>
+          <SitePageFields showBody={!bricktory} />
           <Field htmlFor="slug">
             <FieldLabel htmlFor="slug">URL slug</FieldLabel>
             <Input
@@ -36,7 +44,12 @@ page NewSitePage() {
             ></p>
           </Field>
           <div class="legura-form-actions">
-            <button type="submit" class="ax-button" data-variant="primary">Save draft</button>
+            <If when={bricktory}>
+              <button type="submit" class="ax-button" data-variant="primary">Create Bricktory draft</button>
+            </If>
+            <If when={!bricktory}>
+              <button type="submit" class="ax-button" data-variant="primary">Save draft</button>
+            </If>
             <a href="/admin/pages">Cancel</a>
           </div>
         </form>

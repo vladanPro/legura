@@ -11,6 +11,11 @@ open **Edit with Bricktory** next to an existing page in Pages. The editor needs
 JavaScript. It saves a private versioned block document, separate from the page
 body, with a maximum of 20 Heading/Text blocks and 12 KB per document.
 
+Alternatively, use **New page with Bricktory** and provide a title and slug.
+The normal Pages record starts unpublished and opens in the Bricktory editor
+without requiring a plain-text body. The regular editor still requires real
+plain-text content before it can publish that page.
+
 Saving does not publish or change the page. Unsaved changes are lost on reload,
 and the last accepted save wins. Trashed pages cannot be edited; restoring a
 page restores access to its draft. Permanent page deletion removes the draft.

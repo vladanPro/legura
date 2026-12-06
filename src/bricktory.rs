@@ -53,6 +53,20 @@ struct SaveDraft {
     document: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewPageInput {
+    editor: String,
+    id: String,
+    body: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct NewPageDraft {
+    body: String,
+    target: String,
+}
+
 #[derive(Deserialize, Serialize)]
 struct SaveResult {
     valid: bool,
@@ -89,6 +103,21 @@ pub fn register(
     registry.register("legura.bricktory.enabled", move |_: ()| {
         Ok::<_, ()>(enabled)
     })?;
+    registry.register(
+        "legura.bricktory.new_page",
+        move |input: NewPageInput| match input.editor.as_str() {
+            "pages" => Ok(NewPageDraft {
+                body: input.body.ok_or(AxNativeError::Rejected)?,
+                target: "/admin/pages".into(),
+            }),
+            "bricktory" if enabled => Ok(NewPageDraft {
+                // The legacy column is nonempty; ordinary publishing rejects a blank body.
+                body: " ".into(),
+                target: format!("/admin/bricktory/{}", input.id),
+            }),
+            _ => Err(AxNativeError::Rejected),
+        },
+    )?;
     if !enabled {
         return registry.register("legura.bricktory.save", |_: SaveDraft| {
             Err::<SaveResult, _>(AxNativeError::Rejected)
