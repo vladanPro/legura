@@ -1,206 +1,290 @@
 import { AdminFrame } from "@/components/AdminFrame"
 import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { PublicMenu } from "@/components/PublicMenu"
+import { Badge } from "@axonyx/ui/foundry/Badge"
 import { Card } from "@axonyx/ui/foundry/Card"
 
 page Navigation() {
   data settings: NavigationSettings = loadNavigationSettings(query.menu ?? "", query.search ?? "")
+  data locale: PublicLocale = loadPublicLocale("")
   return ASX {
     <AdminFrame section="navigation">
       <AdminPageHeader
         title="Navigation"
-        description="Choose which pages and built-in links appear in each menu. Publishing a page never adds it automatically."
+        description="Choose which links visitors see. Publishing a page does not add it to a menu."
       >
-        <a href="/">View public site</a>
+        <a class="ax-button" data-variant="secondary" href="/">View public site</a>
       </AdminPageHeader>
-      <Card title="Create a menu">
-        <form
-          method="post"
-          action={action CreateMenu}
-          class="legura-form"
-          data-ax-retain-fields="name"
-        >
-          <label for="menu-name">Menu name</label>
-          <input class="ax-input" id="menu-name" name="name" required maxlength="80" />
-          <p class="ax-field__error" data-ax-field-error="name" aria-live="polite"></p>
-          <button type="submit" class="ax-button" data-variant="primary">Create menu</button>
-        </form>
+      <Card title="Menus">
+        <If when={settings.selected_id != ""}>
+          <form
+            method="get"
+            action="/admin/navigation"
+            class="legura-navigation-picker"
+            aria-label="Choose a menu"
+          >
+            <div class="legura-list-filter-field">
+              <label for="navigation-menu">Menu to edit</label>
+              <select class="ax-select" id="navigation-menu" name="menu">
+                <Each items={settings.menus} as="menu">
+                  <option value={menu.id} selected={menu.id == settings.selected_id}>{menu.name}</option>
+                </Each>
+              </select>
+            </div>
+            <button type="submit" class="ax-button" data-variant="secondary">Open menu</button>
+          </form>
+        </If>
+        <div class="legura-navigation-create">
+          <h3>Create a menu</h3>
+          <form
+            method="post"
+            action={action CreateMenu}
+            class="legura-form"
+            data-ax-retain-fields="name"
+          >
+            <label for="menu-name">Menu name</label>
+            <input class="ax-input" id="menu-name" name="name" required maxlength="80" />
+            <p class="ax-field__error" data-ax-field-error="name" aria-live="polite"></p>
+            <button type="submit" class="ax-button" data-variant="primary">Create menu</button>
+          </form>
+        </div>
       </Card>
       <If when={settings.selected_id != ""}>
-        <Card title="Menu locations">
-          <Each items={["header", "footer"]} as="location">
-            <form
-              method="post"
-              action={action AssignMenu}
-              class="legura-form"
-              aria-label={"Assign " + location + " menu"}
-            >
-              <input type="hidden" name="location" value={location} />
-              <label for={"menu-location-" + location}>{location + " menu"}</label>
-              <select class="ax-select" name="menu_id" id={"menu-location-" + location} required>
-                <option value="">No menu selected</option>
-                <Each items={settings.menus} as="menu">
-                  <option
-                    value={menu.id}
-                    selected={(location == "header" && settings.header_id == menu.id) || (location == "footer" && settings.footer_id == menu.id)}
-                  >{menu.name}</option>
-                </Each>
-              </select>
-              <p class="ax-field__error" data-ax-field-error="menu_id" aria-live="polite"></p>
-              <button type="submit" class="ax-button" data-variant="secondary">Assign menu</button>
-            </form>
-            <If when={(location == "header" && settings.header_id != "") || (location == "footer" && settings.footer_id != "")}>
-              <form method="post" action={action ClearMenu} class="legura-form">
-                <input type="hidden" name="location" value={location} />
-                <button type="submit" class="ax-button" data-variant="secondary">{"Clear " + location}</button>
-              </form>
-            </If>
-          </Each>
-        </Card>
-        <Card title="Edit menu items">
-          <nav class="legura-links" aria-label="Choose a menu">
-            <Each items={settings.menus} as="menu">
-              <If when={settings.selected_id == menu.id}>
-                <strong aria-current="page">{menu.name}</strong>
-              </If>
-              <If when={settings.selected_id != menu.id}>
-                <a href={"/admin/navigation?menu=" + menu.id}>{menu.name}</a>
-              </If>
-            </Each>
-          </nav>
-          <form method="get" action="/admin/navigation" class="legura-form">
-            <input type="hidden" name="menu" value={settings.selected_id} />
-            <label for="navigation-page-search">Find published pages</label>
-            <input
-              class="ax-input"
-              id="navigation-page-search"
-              name="search"
-              value={query.search ?? ""}
-              maxlength="160"
-            />
-            <button type="submit" class="ax-button" data-variant="secondary">Search</button>
-          </form>
-          <If when={!settings.has_pages}>
-            <p>No matching published pages to add.</p>
-          </If>
-          <If when={settings.has_pages}>
-            <form method="post" action={action AddMenuPage} class="legura-form">
-              <input type="hidden" name="menu_id" value={settings.selected_id} />
-              <label for="navigation-page">Page</label>
-              <select class="ax-select" id="navigation-page" name="page_id" required>
-                <option value="">Choose a page</option>
-                <Each items={settings.pages} as="entry">
-                  <option value={entry.id}>{entry.title}</option>
-                </Each>
-              </select>
-              <p class="ax-field__error" data-ax-field-error="page_id" aria-live="polite"></p>
-              <label for="navigation-position">Position</label>
+        <div class="legura-navigation-workspace">
+          <Card title="Add menu items">
+            <h3>Published pages</h3>
+            <form method="get" action="/admin/navigation" class="legura-form">
+              <input type="hidden" name="menu" value={settings.selected_id} />
+              <label for="navigation-page-search">Find published pages</label>
               <input
                 class="ax-input"
-                id="navigation-position"
-                type="number"
+                id="navigation-page-search"
+                name="search"
+                value={query.search ?? ""}
+                maxlength="160"
+              />
+              <button type="submit" class="ax-button" data-variant="secondary">Search</button>
+            </form>
+            <If when={!settings.has_pages}>
+              <p>No matching published pages to add.</p>
+            </If>
+            <If when={settings.has_pages}>
+              <form method="post" action={action AddMenuPage} class="legura-form">
+                <input type="hidden" name="menu_id" value={settings.selected_id} />
+                <label for="navigation-page">Page</label>
+                <select class="ax-select" id="navigation-page" name="page_id" required>
+                  <option value="">Choose a page</option>
+                  <Each items={settings.pages} as="entry">
+                    <option value={entry.id}>{entry.title}</option>
+                  </Each>
+                </select>
+                <p class="ax-field__error" data-ax-field-error="page_id" aria-live="polite"></p>
+                <label for="navigation-position">Position</label>
+                <input
+                  class="ax-input"
+                  id="navigation-position"
+                  type="number"
+                  name="position"
+                  min="1"
+                  max="10000"
+                  value="100"
+                  required
+                />
+                <p class="ax-field__error" data-ax-field-error="position" aria-live="polite"></p>
+                <button type="submit" class="ax-button" data-variant="primary">Add page</button>
+              </form>
+            </If>
+            <h3>Built-in links</h3>
+            <form method="post" action={action AddMenuRoute} class="legura-form">
+              <input type="hidden" name="menu_id" value={settings.selected_id} />
+              <label for="navigation-route">Built-in link</label>
+              <select class="ax-select" id="navigation-route" name="target" required>
+                <option value="">Choose a link</option>
+                <option value="home">Home</option>
+                <option value="blog">Blog</option>
+              </select>
+              <p class="ax-field__error" data-ax-field-error="target" aria-live="polite"></p>
+              <label for="navigation-route-position">Position</label>
+              <input
+                class="ax-input"
+                id="navigation-route-position"
                 name="position"
+                type="number"
                 min="1"
                 max="10000"
                 value="100"
                 required
               />
               <p class="ax-field__error" data-ax-field-error="position" aria-live="polite"></p>
-              <button type="submit" class="ax-button" data-variant="primary">Add page</button>
+              <button type="submit" class="ax-button" data-variant="secondary">Add built-in link</button>
             </form>
-          </If>
-          <form method="post" action={action AddMenuRoute} class="legura-form">
-            <input type="hidden" name="menu_id" value={settings.selected_id} />
-            <label for="navigation-route">Built-in link</label>
-            <select class="ax-select" id="navigation-route" name="target" required>
-              <option value="">Choose a link</option>
-              <option value="home">Home</option>
-              <option value="blog">Blog</option>
-            </select>
-            <p class="ax-field__error" data-ax-field-error="target" aria-live="polite"></p>
-            <label for="navigation-route-position">Position</label>
-            <input
-              class="ax-input"
-              id="navigation-route-position"
-              name="position"
-              type="number"
-              min="1"
-              max="10000"
-              value="100"
-              required
-            />
-            <p class="ax-field__error" data-ax-field-error="position" aria-live="polite"></p>
-            <button type="submit" class="ax-button" data-variant="secondary">Add built-in link</button>
-          </form>
-          <If when={!settings.has_items}>
-            <p>This menu has no items yet.</p>
-          </If>
-          <Each items={settings.items} as="item">
-            <If when={item.kind == "page"}>
-              <section class="legura-navigation-item">
-                <h3>{item.title}</h3>
-                <If when={item.status != "published"}>
-                  <p>Draft: not displayed on the public site.</p>
+          </Card>
+          <Card title="Menu structure">
+            <div class="legura-navigation-current">
+              <strong>{settings.selected_name}</strong>
+              <If when={settings.header_id == settings.selected_id}>
+                <Badge>Header</Badge>
+              </If>
+              <If when={settings.footer_id == settings.selected_id}>
+                <Badge>Footer</Badge>
+              </If>
+              <If when={settings.header_id != settings.selected_id && settings.footer_id != settings.selected_id}>
+                <Badge>Not assigned</Badge>
+              </If>
+            </div>
+            <section class="legura-navigation-preview" aria-labelledby="navigation-preview-title">
+              <h3 id="navigation-preview-title">Saved menu preview</h3>
+              <If when={settings.preview}>
+                <PublicMenu
+                  items={settings.preview}
+                  label="Saved menu preview links"
+                  locale={locale.locale}
+                  suffix={locale.suffix}
+                />
+              </If>
+              <If when={!settings.preview}>
+                <p>No visible links yet.</p>
+              </If>
+            </section>
+            <p class="legura-hint">Lower positions come first. Open a row to change its order or visibility, then save that item.</p>
+            <If when={!settings.has_items}>
+              <p>This menu has no items yet.</p>
+            </If>
+            <ol class="legura-navigation-structure" role="list" aria-label="Saved menu items">
+              <Each items={settings.items} as="item">
+                <li>
+                  <details class="legura-navigation-item">
+                    <summary>
+                      <span class="legura-navigation-position">{item.position}</span>
+                      <strong>{item.title}</strong>
+                      <span class="legura-navigation-item-meta">
+                        <If when={item.kind == "page"}>
+                          <Badge>Page</Badge>
+                        </If>
+                        <If when={item.kind == "route"}>
+                          <Badge>Built-in link</Badge>
+                        </If>
+                        <If when={item.status != "published"}>
+                          <Badge>Draft</Badge>
+                        </If>
+                        <If when={item.status == "published" && item.visible == 1}>
+                          <Badge>Visible</Badge>
+                        </If>
+                        <If when={item.status == "published" && item.visible == 0}>
+                          <Badge>Hidden</Badge>
+                        </If>
+                      </span>
+                    </summary>
+                    <div class="legura-navigation-item-controls">
+                      <If when={item.kind == "page"}>
+                        <If when={item.status != "published"}>
+                          <p>Draft: not displayed on the public site.</p>
+                        </If>
+                        <form method="post" action={action UpdateMenuItem} class="legura-form">
+                          <input type="hidden" name="menu_id" value={settings.selected_id} />
+                          <input type="hidden" name="page_id" value={item.entry_id} />
+                          <label for={"position-" + item.entry_id}>Position</label>
+                          <input
+                            class="ax-input"
+                            id={"position-" + item.entry_id}
+                            type="number"
+                            name="position"
+                            min="1"
+                            max="10000"
+                            value={item.position}
+                            required
+                          />
+                          <label for={"visible-" + item.entry_id}>Visibility</label>
+                          <select class="ax-select" id={"visible-" + item.entry_id} name="visible">
+                            <option value="1" selected={item.visible == 1}>Visible</option>
+                            <option value="0" selected={item.visible == 0}>Hidden</option>
+                          </select>
+                          <button type="submit" class="ax-button" data-variant="secondary">Save item</button>
+                        </form>
+                        <form method="post" action={action RemoveMenuItem} class="legura-form">
+                          <input type="hidden" name="menu_id" value={settings.selected_id} />
+                          <input type="hidden" name="page_id" value={item.entry_id} />
+                          <button type="submit" class="ax-button" data-variant="secondary">Remove from menu</button>
+                        </form>
+                      </If>
+                      <If when={item.kind == "route"}>
+                        <form method="post" action={action UpdateMenuRoute} class="legura-form">
+                          <input type="hidden" name="menu_id" value={settings.selected_id} />
+                          <input type="hidden" name="target" value={item.entry_id} />
+                          <label for={"position-route-" + item.entry_id}>Position</label>
+                          <input
+                            class="ax-input"
+                            id={"position-route-" + item.entry_id}
+                            name="position"
+                            type="number"
+                            min="1"
+                            max="10000"
+                            value={item.position}
+                            required
+                          />
+                          <label for={"visible-route-" + item.entry_id}>Visibility</label>
+                          <select
+                            class="ax-select"
+                            id={"visible-route-" + item.entry_id}
+                            name="visible"
+                          >
+                            <option value="1" selected={item.visible == 1}>Visible</option>
+                            <option value="0" selected={item.visible == 0}>Hidden</option>
+                          </select>
+                          <button type="submit" class="ax-button" data-variant="secondary">Save link</button>
+                        </form>
+                        <form method="post" action={action RemoveMenuRoute} class="legura-form">
+                          <input type="hidden" name="menu_id" value={settings.selected_id} />
+                          <input type="hidden" name="target" value={item.entry_id} />
+                          <button type="submit" class="ax-button" data-variant="secondary">Remove from menu</button>
+                        </form>
+                      </If>
+                    </div>
+                  </details>
+                </li>
+              </Each>
+            </ol>
+          </Card>
+        </div>
+        <Card title="Menu locations">
+          <p>Assign a saved menu to the public header, footer, or both.</p>
+          <div class="legura-navigation-locations">
+            <Each items={["header", "footer"]} as="location">
+              <section class="legura-navigation-location">
+                <form
+                  method="post"
+                  action={action AssignMenu}
+                  class="legura-form"
+                  aria-label={"Assign " + location + " menu"}
+                >
+                  <input type="hidden" name="location" value={location} />
+                  <label for={"menu-location-" + location}>{location + " menu"}</label>
+                  <select
+                    class="ax-select"
+                    name="menu_id"
+                    id={"menu-location-" + location}
+                    required
+                  >
+                    <option value="">No menu selected</option>
+                    <Each items={settings.menus} as="menu">
+                      <option
+                        value={menu.id}
+                        selected={(location == "header" && settings.header_id == menu.id) || (location == "footer" && settings.footer_id == menu.id)}
+                      >{menu.name}</option>
+                    </Each>
+                  </select>
+                  <p class="ax-field__error" data-ax-field-error="menu_id" aria-live="polite"></p>
+                  <button type="submit" class="ax-button" data-variant="secondary">Assign menu</button>
+                </form>
+                <If when={(location == "header" && settings.header_id != "") || (location == "footer" && settings.footer_id != "")}>
+                  <form method="post" action={action ClearMenu} class="legura-form">
+                    <input type="hidden" name="location" value={location} />
+                    <button type="submit" class="ax-button" data-variant="secondary">{"Clear " + location}</button>
+                  </form>
                 </If>
-                <form method="post" action={action UpdateMenuItem} class="legura-form">
-                  <input type="hidden" name="menu_id" value={settings.selected_id} />
-                  <input type="hidden" name="page_id" value={item.entry_id} />
-                  <label for={"position-" + item.entry_id}>Position</label>
-                  <input
-                    class="ax-input"
-                    id={"position-" + item.entry_id}
-                    type="number"
-                    name="position"
-                    min="1"
-                    max="10000"
-                    value={item.position}
-                    required
-                  />
-                  <label for={"visible-" + item.entry_id}>Visibility</label>
-                  <select class="ax-select" id={"visible-" + item.entry_id} name="visible">
-                    <option value="1" selected={item.visible == 1}>Visible</option>
-                    <option value="0" selected={item.visible == 0}>Hidden</option>
-                  </select>
-                  <button type="submit" class="ax-button" data-variant="secondary">Save item</button>
-                </form>
-                <form method="post" action={action RemoveMenuItem} class="legura-form">
-                  <input type="hidden" name="menu_id" value={settings.selected_id} />
-                  <input type="hidden" name="page_id" value={item.entry_id} />
-                  <button type="submit" class="ax-button" data-variant="secondary">Remove from menu</button>
-                </form>
               </section>
-            </If>
-            <If when={item.kind == "route"}>
-              <section class="legura-navigation-item">
-                <h3>{item.title}</h3>
-                <form method="post" action={action UpdateMenuRoute} class="legura-form">
-                  <input type="hidden" name="menu_id" value={settings.selected_id} />
-                  <input type="hidden" name="target" value={item.entry_id} />
-                  <label for={"position-route-" + item.entry_id}>Position</label>
-                  <input
-                    class="ax-input"
-                    id={"position-route-" + item.entry_id}
-                    name="position"
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={item.position}
-                    required
-                  />
-                  <label for={"visible-route-" + item.entry_id}>Visibility</label>
-                  <select class="ax-select" id={"visible-route-" + item.entry_id} name="visible">
-                    <option value="1" selected={item.visible == 1}>Visible</option>
-                    <option value="0" selected={item.visible == 0}>Hidden</option>
-                  </select>
-                  <button type="submit" class="ax-button" data-variant="secondary">Save link</button>
-                </form>
-                <form method="post" action={action RemoveMenuRoute} class="legura-form">
-                  <input type="hidden" name="menu_id" value={settings.selected_id} />
-                  <input type="hidden" name="target" value={item.entry_id} />
-                  <button type="submit" class="ax-button" data-variant="secondary">Remove from menu</button>
-                </form>
-              </section>
-            </If>
-          </Each>
+            </Each>
+          </div>
         </Card>
       </If>
     </AdminFrame>
