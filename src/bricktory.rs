@@ -1,9 +1,9 @@
-//! Private, versioned block documents. Published page bodies are never written here.
+//! Versioned block drafts and publication snapshots, independent of the plain page body.
 use axonyx_runtime::{
     backend::{AxDataTransport, AxDatabaseDriver, AxEnv},
     native::{AxNativeError, AxNativeRegistry},
 };
-use rusqlite::{params, Connection, OpenFlags};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::Duration};
 
@@ -24,7 +24,15 @@ enum Block {
     Text { text: String },
 }
 
-pub(crate) fn canonical_document(input: &str) -> Option<String> {
+impl Block {
+    fn text(&self) -> &str {
+        match self {
+            Self::Heading { text } | Self::Text { text } => text,
+        }
+    }
+}
+
+fn parse_document(input: &str) -> Option<Document> {
     if input.len() > MAX_BYTES {
         return None;
     }
@@ -41,8 +49,49 @@ pub(crate) fn canonical_document(input: &str) -> Option<String> {
             return None;
         }
     }
-    let canonical = serde_json::to_string(&document).ok()?;
+    Some(document)
+}
+
+pub(crate) fn canonical_document(input: &str) -> Option<String> {
+    let canonical = serde_json::to_string(&parse_document(input)?).ok()?;
     (canonical.len() <= MAX_BYTES).then_some(canonical)
+}
+
+pub(crate) fn is_publishable_document(input: &str) -> bool {
+    parse_document(input).is_some_and(|doc| {
+        doc.blocks
+            .iter()
+            .any(|block| !block.text().trim().is_empty())
+    })
+}
+
+#[derive(Deserialize, Serialize)]
+struct PublicLayout {
+    blocks: Vec<Block>,
+    excerpt: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicLayoutInput {
+    document: String,
+    fallback: String,
+}
+
+fn public_layout(input: PublicLayoutInput) -> PublicLayout {
+    let mut blocks =
+        parse_document(&input.document).map_or_else(Vec::new, |document| document.blocks);
+    blocks.retain(|block| !block.text().trim().is_empty());
+    let excerpt = if blocks.is_empty() {
+        input.fallback
+    } else {
+        blocks
+            .iter()
+            .map(|block| block.text().trim())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    PublicLayout { blocks, excerpt }
 }
 
 #[derive(Deserialize)]
@@ -73,6 +122,23 @@ struct SaveResult {
     saved: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublishDraft {
+    actor_id: String,
+    page_id: String,
+    expected_document: String,
+}
+
+#[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum PublishResult {
+    Unavailable,
+    Empty,
+    Stale,
+    Published,
+}
+
 fn save(db: &Connection, input: SaveDraft) -> Result<SaveResult, AxNativeError> {
     let Some(document) = canonical_document(&input.document) else {
         return Ok(SaveResult {
@@ -94,6 +160,49 @@ fn save(db: &Connection, input: SaveDraft) -> Result<SaveResult, AxNativeError> 
     })
 }
 
+fn publish(db: &mut Connection, input: PublishDraft) -> rusqlite::Result<PublishResult> {
+    let transaction = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let draft: Option<Option<String>> = transaction.query_row(
+        "SELECT draft.document FROM legura_pages AS page
+         LEFT JOIN legura_bricktory_drafts AS draft ON draft.page_id = page.id
+         WHERE page.id = ?1 AND page.trashed = 0
+           AND EXISTS (SELECT 1 FROM legura_users WHERE id = ?2 AND status = 'active' AND role IN ('admin', 'editor'))",
+        params![input.page_id, input.actor_id], |row| row.get(0),
+    ).optional()?;
+    let document = match draft {
+        None => return Ok(PublishResult::Unavailable),
+        Some(None) => return Ok(PublishResult::Empty),
+        Some(Some(document)) => document,
+    };
+    if document != input.expected_document {
+        return Ok(PublishResult::Stale);
+    }
+    if !is_publishable_document(&document) {
+        return Ok(PublishResult::Empty);
+    }
+    transaction.execute(
+        "INSERT INTO legura_bricktory_publications(page_id, document) VALUES (?1, ?2)
+         ON CONFLICT(page_id) DO UPDATE SET document = excluded.document",
+        params![input.page_id, document],
+    )?;
+    transaction.execute(
+        "UPDATE legura_pages SET status = 'published' WHERE id = ?1",
+        [&input.page_id],
+    )?;
+    transaction.commit()?;
+    Ok(PublishResult::Published)
+}
+
+fn open_database(path: &Path) -> Result<Connection, AxNativeError> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .map_err(|_| AxNativeError::Rejected)?;
+    db.busy_timeout(Duration::from_secs(5))
+        .map_err(|_| AxNativeError::Rejected)?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")
+        .map_err(|_| AxNativeError::Rejected)?;
+    Ok(db)
+}
+
 pub fn register(
     registry: &mut AxNativeRegistry,
     env: &AxEnv,
@@ -102,6 +211,13 @@ pub fn register(
 ) -> Result<(), AxNativeError> {
     registry.register("legura.bricktory.enabled", move |_: ()| {
         Ok::<_, ()>(enabled)
+    })?;
+    registry.register(
+        "legura.bricktory.public_layout",
+        |input: PublicLayoutInput| Ok::<_, ()>(public_layout(input)),
+    )?;
+    registry.register("legura.bricktory.is_publishable", |document: String| {
+        Ok::<_, ()>(is_publishable_document(&document))
     })?;
     registry.register(
         "legura.bricktory.new_page",
@@ -119,6 +235,9 @@ pub fn register(
         },
     )?;
     if !enabled {
+        registry.register("legura.bricktory.publish", |_: PublishDraft| {
+            Err::<PublishResult, _>(AxNativeError::Rejected)
+        })?;
         return registry.register("legura.bricktory.save", |_: SaveDraft| {
             Err::<SaveResult, _>(AxNativeError::Rejected)
         });
@@ -139,14 +258,12 @@ pub fn register(
         .join(path)
         .canonicalize()
         .map_err(|_| AxNativeError::Rejected)?;
+    let publication_path = path.clone();
+    registry.register("legura.bricktory.publish", move |input: PublishDraft| {
+        publish(&mut open_database(&publication_path)?, input).map_err(|_| AxNativeError::Rejected)
+    })?;
     registry.register("legura.bricktory.save", move |input: SaveDraft| {
-        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(|_| AxNativeError::Rejected)?;
-        db.busy_timeout(Duration::from_secs(5))
-            .map_err(|_| AxNativeError::Rejected)?;
-        db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")
-            .map_err(|_| AxNativeError::Rejected)?;
-        save(&db, input)
+        save(&open_database(&path)?, input)
     })
 }
 
@@ -171,6 +288,98 @@ mod tests {
         let oversized =
             serde_json::json!({"version":1,"blocks":[{"kind":"heading","text":"x".repeat(161)}]});
         assert!(canonical_document(&oversized.to_string()).is_none());
+    }
+
+    #[test]
+    fn published_layout_is_readable_when_the_editor_is_disabled() -> Result<(), AxNativeError> {
+        let mut registry = AxNativeRegistry::default();
+        register(&mut registry, &AxEnv::new(), Path::new("."), false)?;
+        let layout = registry.call(
+            "legura.bricktory.public_layout",
+            serde_json::json!({
+                "document": r#"{"version":1,"blocks":[{"kind":"heading","text":"Published"},{"kind":"text","text":" "}]}"#,
+                "fallback": "Old body",
+            }),
+        )?;
+        assert_eq!(
+            layout["blocks"],
+            serde_json::json!([{"kind":"heading","text":"Published"}])
+        );
+        assert_eq!(layout["excerpt"], "Published");
+        Ok(())
+    }
+
+    #[test]
+    fn publication_copies_only_the_expected_saved_draft_and_updates_status_atomically(
+    ) -> anyhow::Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "PRAGMA foreign_keys=ON;
+             CREATE TABLE legura_pages(id TEXT PRIMARY KEY, trashed INTEGER, body TEXT, status TEXT);
+             CREATE TABLE legura_users(id TEXT PRIMARY KEY, status TEXT, role TEXT);
+             INSERT INTO legura_pages VALUES ('page', 0, 'original body', 'draft');
+             INSERT INTO legura_users VALUES ('editor', 'active', 'editor'), ('reader', 'active', 'subscriber');",
+        )?;
+        db.execute_batch(include_str!(
+            "../db/migrations/20261206000000_025_bricktory_drafts/up.sql"
+        ))?;
+        db.execute_batch(include_str!(
+            "../db/migrations/20261206010000_026_bricktory_publications/up.sql"
+        ))?;
+        let original = r#"{"version":1,"blocks":[{"kind":"heading","text":"Public layout"}]}"#;
+        let changed = r#"{"version":1,"blocks":[{"kind":"text","text":"Later private draft"}]}"#;
+        let publish_input = |actor: &str, expected: &str| PublishDraft {
+            actor_id: actor.into(),
+            page_id: "page".into(),
+            expected_document: expected.into(),
+        };
+        let save_input = |document: &str| SaveDraft {
+            actor_id: "editor".into(),
+            page_id: "page".into(),
+            document: document.into(),
+        };
+        assert_eq!(
+            publish(&mut db, publish_input("editor", ""))?,
+            PublishResult::Empty
+        );
+        assert!(save(&db, save_input(original)).unwrap().saved);
+        assert_eq!(
+            publish(&mut db, publish_input("reader", original))?,
+            PublishResult::Unavailable
+        );
+        assert_eq!(
+            publish(&mut db, publish_input("editor", changed))?,
+            PublishResult::Stale
+        );
+        db.execute_batch("CREATE TRIGGER reject_publish BEFORE UPDATE OF status ON legura_pages BEGIN SELECT RAISE(ABORT, 'test failure'); END;")?;
+        assert!(publish(&mut db, publish_input("editor", original)).is_err());
+        assert_eq!(
+            db.query_row(
+                "SELECT count(*) FROM legura_bricktory_publications",
+                [],
+                |row| row.get::<_, usize>(0)
+            )?,
+            0
+        );
+        db.execute_batch("DROP TRIGGER reject_publish;")?;
+        assert_eq!(
+            publish(&mut db, publish_input("editor", original))?,
+            PublishResult::Published
+        );
+        assert!(save(&db, save_input(changed)).unwrap().saved);
+        let stored: (String, String, String) = db.query_row(
+            "SELECT page.status, page.body, pub.document FROM legura_pages page JOIN legura_bricktory_publications pub ON pub.page_id = page.id",
+            [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        assert_eq!(
+            stored,
+            ("published".into(), "original body".into(), original.into())
+        );
+        assert_eq!(
+            publish(&mut db, publish_input("editor", original))?,
+            PublishResult::Stale
+        );
+        Ok(())
     }
 
     #[test]

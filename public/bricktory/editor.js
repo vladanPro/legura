@@ -19,8 +19,12 @@ function mount(root) {
   const documentField = form?.elements.namedItem("document");
   const save = form?.querySelector('button[type="submit"]');
   const limit = form?.querySelector('[data-bricktory="limit"]');
+  const publish = document.querySelector('[data-bricktory="publish"]');
+  const publishButton = publish?.querySelector('button[type="submit"]');
+  const publishHint = publish?.querySelector('[data-bricktory="publish-hint"]');
   const blocks = [];
   let nextId = 0;
+  let savedDocument;
 
   function syncDocument() {
     if (!documentField) return;
@@ -30,6 +34,10 @@ function mount(root) {
     });
     save.disabled = new TextEncoder().encode(documentField.value).length > maxBytes;
     limit.hidden = !save.disabled;
+    if (publishButton && savedDocument !== undefined) {
+      publishButton.disabled = documentField.value !== savedDocument;
+      publishHint.hidden = !publishButton.disabled;
+    }
   }
 
   function syncOrder() {
@@ -130,11 +138,13 @@ function mount(root) {
     } catch {
       status.textContent = "This draft could not be loaded. Saving is disabled.";
       picker.hidden = true;
+      if (publishButton) publishButton.disabled = true;
       root.hidden = false;
       return;
     }
   }
   syncDocument();
+  savedDocument = documentField?.value;
   if (form) {
     form.addEventListener("submit", (event) => {
       syncDocument();
