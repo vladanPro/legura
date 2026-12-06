@@ -247,6 +247,25 @@ try {
   assert.equal(await adminNav.locator('svg.ax-icon--admin[aria-hidden="true"]').count(), 12);
   await adminNav.getByRole("link", { name: "Manage posts", exact: true }).waitFor();
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
+  const bricktoryEnabled = process.env.LEGURA_BRICKTORY === "1";
+  const bricktory = adminNav.getByRole("link", { name: "Bricktory", exact: true });
+  assert.equal(await bricktory.count(), bricktoryEnabled ? 1 : 0);
+  if (bricktoryEnabled) {
+    const anonymous = await fetch(baseUrl + "/admin/bricktory", { redirect: "manual" });
+    assert.equal(anonymous.status, 403);
+    assert.equal(await bricktory.locator('svg[aria-hidden="true"]').count(), 1);
+    await bricktory.click();
+    await page.getByRole("heading", { name: "Bricktory", level: 1 }).waitFor();
+    assert.equal(await bricktory.getAttribute("aria-current"), "true");
+    await page.getByRole("link", { name: "Back to Pages" }).click();
+    await page.waitForURL(baseUrl + "/admin/pages");
+    await bricktory.waitFor();
+    await adminNav.getByRole("link", { name: "Overview" }).click();
+    await page.waitForURL(baseUrl + "/admin");
+  } else {
+    const disabled = await context.request.get(baseUrl + "/admin/bricktory", { maxRedirects: 0 });
+    assert.equal(disabled.status(), 404);
+  }
   const sidebarBrand = page.locator('.legura-sidebar-brand');
   assert.equal(await sidebarBrand.getAttribute('href'), '/');
   assert.equal(await sidebarBrand.locator('img').getAttribute('src'), '/legura-mark.svg');

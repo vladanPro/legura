@@ -1,0 +1,20 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { Card } from "@axonyx/ui/foundry/Card"
+
+page BricktoryWorkspace() {
+  data admitted: Bool = loadBricktoryWorkspace()
+  data showAdmin: Bool = loadContentAdminControls()
+  return ASX {
+    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={admitted}>
+      <AdminPageHeader
+        title="Bricktory"
+        description="Build standalone pages with Foundry blocks."
+      />
+      <Card title="Workspace preview">
+        <p>Block editing is not available yet. Existing pages still use the regular page editor.</p>
+        <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
+      </Card>
+    </AdminFrame>
+  }
+}
