@@ -130,6 +130,10 @@ fn check_native_login_validation(page: &BrowserPage) -> Result<(), Box<dyn std::
 const form = document.getElementById("email").form;
 window.leguraTestSubmitCount = 0;
 form.addEventListener("submit", () => { window.leguraTestSubmitCount++; }, true);
+const submit = form.querySelector('button[type="submit"]');
+submit.style.transition = "none";
+const style = getComputedStyle(submit);
+window.leguraTestSubmitBorder = [style.borderTopColor, style.borderTopWidth, style.boxShadow];
 "#,
         &[],
     )?;
@@ -145,9 +149,12 @@ form.addEventListener("submit", () => { window.leguraTestSubmitCount++; }, true)
         r#"
 const active = document.activeElement;
 const style = getComputedStyle(active);
+const [border, width, shadow] = window.leguraTestSubmitBorder;
 return {
   focused: active.matches('form[action*="name=SignIn"] button[type=submit]'),
-  outlineVisible: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2
+  borderFocusVisible: active.matches(":focus-visible") && style.outlineStyle === "none" &&
+    style.borderTopColor !== border && style.borderTopWidth === width &&
+    parseFloat(width) > 0 && style.boxShadow === shadow
 };
 "#,
         &[],
@@ -157,8 +164,8 @@ return {
         "Tab from password must focus Sign in"
     );
     assert_eq!(
-        submit["outlineVisible"], true,
-        "Sign in focus must be visible"
+        submit["borderFocusVisible"], true,
+        "Sign in keyboard focus must change only the visible border color"
     );
     page.press(Key::Enter)?;
     let empty = page.evaluate(INSPECT_BLOCKED_SUBMISSION, &[])?;

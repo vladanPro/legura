@@ -85,6 +85,27 @@ async function submitSuccess(button) {
   assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
 }
 
+async function focusAppearance(field) {
+  return field.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+    const css = getComputedStyle(node);
+    return { border: css.borderColor, width: css.borderWidth, shadow: css.boxShadow, outline: css.outlineStyle };
+  });
+}
+
+function assertOnlyBorderChanged(before, after) {
+  assert.notEqual(after.border, before.border, "Focus must change the existing border color");
+  assert.ok(Number.parseFloat(after.width) > 0, "Focus border must be visible");
+  assert.deepEqual(after, { ...before, border: after.border, outline: "none" });
+}
+
+async function assertBorderOnlyFocus(field) {
+  await field.evaluate(node => node.blur());
+  const before = await focusAppearance(field);
+  await field.focus();
+  assertOnlyBorderChanged(before, await focusAppearance(field));
+}
+
 async function checkForm(heading, fields) {
   const appearance = await page.locator('.legura-app').evaluate(node => {
     const css = getComputedStyle(node);
@@ -126,13 +147,11 @@ async function checkKeyboardOrder(fields, button) {
     await page.keyboard.press("Tab");
     assert.equal(await page.locator(`#${field}`).evaluate((node) => node === document.activeElement), true, `Tab did not reach ${field}`);
   }
-  await page.keyboard.press("Tab");
   const submit = page.getByRole("button", { name: button, exact: true });
+  const before = await focusAppearance(submit);
+  await page.keyboard.press("Tab");
   assert.equal(await submit.evaluate((node) => node === document.activeElement), true);
-  assert.ok(await submit.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
-  }), "Keyboard submit focus is not visible");
+  assertOnlyBorderChanged(before, await focusAppearance(submit));
 }
 
 async function captureMobile(name) {
@@ -263,9 +282,11 @@ try {
       const blocks = page.getByRole("list", { name: "Page blocks" });
       await add.click();
       await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Heading 1" }));
       await page.getByRole("textbox", { name: "Heading 1" }).fill("About Legura");
       await add.click();
       await page.getByRole("button", { name: "Text", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Text 2" }));
       await page.getByRole("textbox", { name: "Text 2" }).fill("<strong>Plain text</strong>");
       assert.equal(await preview.locator("strong").count(), 0);
       await blocks.getByRole("listitem").nth(1).getByRole("button", { name: "Move up" }).click();
@@ -292,6 +313,7 @@ try {
       const editWithBricktory = page.getByRole("link", { name: "Edit with Bricktory", exact: true });
       const editPath = new URL(page.url()).pathname;
       assert.equal(await editWithBricktory.getAttribute("href"), editPath.replace(/^\/admin\/pages\/(.+)\/edit$/, "/admin/bricktory/$1"));
+      await assertBorderOnlyFocus(page.getByLabel("Status", { exact: true }));
       await page.getByLabel("Status", { exact: true }).selectOption("published");
       await submitSuccess("Save changes");
       await page.goto(baseUrl + "/admin/pages");

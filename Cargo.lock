@@ -132,9 +132,9 @@ dependencies = [
 
 [[package]]
 name = "axonyx-ui"
-version = "0.0.91"
+version = "0.0.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb07e5bebed1397351403bc4e0961e9c3b753ef7b8a0b61d1261eca914a077e6"
+checksum = "5bf02eb87276d08c90f6660940af874fb3e91c93e53dc2bbd9605f77ffc1c9e3"
 
 [[package]]
 name = "axum"
