@@ -1,6 +1,7 @@
 import { NewPostForm } from "@/components/NewPostForm"
 
 page NewPost() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data title: String = loadNewPostTitle()
   data showAdmin: Bool = loadContentAdminControls()
   return ASX {
@@ -12,6 +13,7 @@ page NewPost() {
       <Script src="/content-editor/host.js" type="module" />
     </Head>
     <NewPostForm
+      showBricktory={showBricktory}
       title={title}
       showAdmin={showAdmin}
       format="legura-richtext"

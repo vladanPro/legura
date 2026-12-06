@@ -8,9 +8,10 @@ import { Select } from "@axonyx/ui/foundry/Select"
 import { TextLink } from "@axonyx/ui/foundry/TextLink"
 
 page UserAccountDetails() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data user: UserAccount = loadUserAccount(params.id)
   return ASX {
-    <AdminFrame section="users">
+    <AdminFrame section="users" showBricktory={showBricktory}>
       <AdminPageHeader title="User account" description="Manage the account role and access." />
       <Card>
         <dl class="legura-profile-details">

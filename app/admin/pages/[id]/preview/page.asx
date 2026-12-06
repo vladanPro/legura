@@ -2,10 +2,11 @@ import { AdminFrame } from "@/components/AdminFrame"
 import { PostStory } from "@/components/PostStory"
 
 page PreviewSitePage() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data entry: SitePage = loadSitePage(params.id)
   data showAdmin: Bool = loadContentAdminControls()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <section class="legura-preview-notice" aria-label="Private saved preview">
         <p>
           <strong>Private preview</strong>

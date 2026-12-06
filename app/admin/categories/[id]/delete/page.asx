@@ -6,9 +6,10 @@ import { FieldLabel } from "@axonyx/ui/foundry/FieldLabel"
 import { Input } from "@axonyx/ui/foundry/Input"
 
 page DeleteCategoryConfirmation() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data category: Category = loadCategory(params.id)
   return ASX {
-    <AdminFrame section="categories">
+    <AdminFrame section="categories" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Delete category"
         description="This permanently removes the category, not its posts."

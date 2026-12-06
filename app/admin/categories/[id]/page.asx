@@ -5,9 +5,10 @@ import { Card } from "@axonyx/ui/foundry/Card"
 import { Button } from "@axonyx/ui/foundry/Button"
 
 page EditCategory() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data category: Category = loadCategory(params.id)
   return ASX {
-    <AdminFrame section="categories">
+    <AdminFrame section="categories" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Edit category"
         description="Changes apply to every post assigned to this category."

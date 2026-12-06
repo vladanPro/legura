@@ -6,7 +6,7 @@ import { SidebarSection } from "@axonyx/ui/foundry/SidebarSection"
 import { SidebarItem } from "@axonyx/ui/foundry/SidebarItem"
 import { BricktoryIcon } from "@/components/BricktoryIcon"
 
-component AdminFrame(section = "overview", showAdmin = true, showContent = true) {
+component AdminFrame(section = "overview", showAdmin = true, showContent = true, showBricktory = false) {
   return ASX {
     <AppShell class="legura-admin-shell" mode="embedded" railWidth="sm">
       <Sidebar slot="sidebar" label="Administration navigation" collapsible="true" open="true">
@@ -33,7 +33,7 @@ component AdminFrame(section = "overview", showAdmin = true, showContent = true)
                 <FoundryIcon icon="admin-pages" />
                 <span>Pages</span>
               </SidebarItem>
-              <If when={adminBricktoryEnabled ?? false}>
+              <If when={showBricktory}>
                 <SidebarItem href="/admin/bricktory" active={section == "bricktory"}>
                   <BricktoryIcon />
                   <span>Bricktory</span>

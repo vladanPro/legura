@@ -14,9 +14,10 @@ import { TableHeaderCell } from "@axonyx/ui/foundry/TableHeaderCell"
 import { TableRow } from "@axonyx/ui/foundry/TableRow"
 
 page Categories() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data listing: CategoryListing = loadCategories(query.page ?? "1", query.q ?? "")
   return ASX {
-    <AdminFrame section="categories">
+    <AdminFrame section="categories" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Categories"
         description="Organize posts without changing their content or publication status."
