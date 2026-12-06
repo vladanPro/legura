@@ -85,6 +85,22 @@ async function submitSuccess(button) {
   assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
 }
 
+async function assertBorderOnlyFocus(field) {
+  const read = node => {
+    const css = getComputedStyle(node);
+    return { border: css.borderColor, width: css.borderWidth, shadow: css.boxShadow, outline: css.outlineStyle };
+  };
+  const settle = node => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+  await field.evaluate(node => node.blur());
+  await field.evaluate(settle);
+  const before = await field.evaluate(read);
+  await field.focus();
+  await field.evaluate(settle);
+  const after = await field.evaluate(read);
+  assert.notEqual(after.border, before.border);
+  assert.deepEqual(after, { ...before, border: after.border, outline: "none" });
+}
+
 async function checkForm(heading, fields) {
   const appearance = await page.locator('.legura-app').evaluate(node => {
     const css = getComputedStyle(node);
@@ -263,9 +279,11 @@ try {
       const blocks = page.getByRole("list", { name: "Page blocks" });
       await add.click();
       await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Heading 1" }));
       await page.getByRole("textbox", { name: "Heading 1" }).fill("About Legura");
       await add.click();
       await page.getByRole("button", { name: "Text", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Text 2" }));
       await page.getByRole("textbox", { name: "Text 2" }).fill("<strong>Plain text</strong>");
       assert.equal(await preview.locator("strong").count(), 0);
       await blocks.getByRole("listitem").nth(1).getByRole("button", { name: "Move up" }).click();
@@ -292,6 +310,7 @@ try {
       const editWithBricktory = page.getByRole("link", { name: "Edit with Bricktory", exact: true });
       const editPath = new URL(page.url()).pathname;
       assert.equal(await editWithBricktory.getAttribute("href"), editPath.replace(/^\/admin\/pages\/(.+)\/edit$/, "/admin/bricktory/$1"));
+      await assertBorderOnlyFocus(page.getByLabel("Status", { exact: true }));
       await page.getByLabel("Status", { exact: true }).selectOption("published");
       await submitSuccess("Save changes");
       await page.goto(baseUrl + "/admin/pages");
