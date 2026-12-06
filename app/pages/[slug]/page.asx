@@ -1,4 +1,4 @@
-import { PostStory } from "@/components/PostStory"
+import { SitePageStory } from "@/components/SitePageStory"
 import { PublicFrame } from "@/components/PublicFrame"
 
 page PublicSitePage() {
@@ -34,9 +34,10 @@ page PublicSitePage() {
       icon={identity.icon}
       currentPath={"/pages/" + params.slug}
     >
-      <PostStory
+      <SitePageStory
         title={entry.title}
         body={entry.body}
+        blocks={entry.blocks}
         backHref={"/" + language.suffix}
         backLabel={translate("public.home")}
         contentLanguage={contentLanguage}

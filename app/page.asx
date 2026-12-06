@@ -1,5 +1,6 @@
 import { Copy } from "@axonyx/ui/foundry/Copy"
 import { PublicFrame } from "@/components/PublicFrame"
+import { SitePageStory } from "@/components/SitePageStory"
 
 page Home() {
   data appearance: PublicAppearance = loadPublicAppearance()
@@ -32,10 +33,12 @@ page Home() {
       icon={identity.icon}
     >
       <If when={homepage.id != ""}>
-        <article class="legura-story" lang={contentLanguage}>
-          <h1>{homepage.title}</h1>
-          <div class="legura-story__body">{homepage.body}</div>
-        </article>
+        <SitePageStory
+          title={homepage.title}
+          body={homepage.body}
+          blocks={homepage.blocks}
+          contentLanguage={contentLanguage}
+        />
       </If>
       <If when={homepage.id == ""}>
         <section aria-labelledby="legura-home-title">

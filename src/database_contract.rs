@@ -130,6 +130,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261206000000_025_bricktory_drafts/up.sql"),
         include_str!("../db/migrations/20261206000000_025_bricktory_drafts/down.sql"),
     ),
+    (
+        "20261206010000_026",
+        include_str!("../db/migrations/20261206010000_026_bricktory_publications/up.sql"),
+        include_str!("../db/migrations/20261206010000_026_bricktory_publications/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -172,6 +177,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261205000000_023" => "homepage",
                 "20261205010000_024" => "site_icon_media",
                 "20261206000000_025" => "bricktory_drafts",
+                "20261206010000_026" => "bricktory_publications",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -327,6 +333,10 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
     if count >= 25 {
         connection.prepare("SELECT page_id, document FROM legura_bricktory_drafts LIMIT 0")?;
     }
+    if count >= 26 {
+        connection
+            .prepare("SELECT page_id, document FROM legura_bricktory_publications LIMIT 0")?;
+    }
     Ok(count)
 }
 
@@ -345,6 +355,17 @@ pub fn validate(connection: &Connection) -> Result<()> {
             ensure!(
                 crate::bricktory::canonical_document(&document?).is_some(),
                 "Invalid Bricktory draft; backup verification refused"
+            );
+        }
+    }
+    if count >= 26 {
+        let mut statement =
+            connection.prepare("SELECT document FROM legura_bricktory_publications")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        for document in rows {
+            ensure!(
+                crate::bricktory::is_publishable_document(&document?),
+                "Invalid published Bricktory layout; backup verification refused"
             );
         }
     }

@@ -16,9 +16,15 @@ page EditBricktoryDraft() {
         description="Bricktory draft. Saving does not change the public page."
       >
         <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
+        <If when={draft.layout_published}>
+          <a class="ax-button" data-variant="secondary" href={"/pages/" + draft.slug}>View public page</a>
+        </If>
       </AdminPageHeader>
       <If when={query.saved == "1"}>
         <p role="status">Draft saved.</p>
+      </If>
+      <If when={query.published == "1" && draft.layout_published}>
+        <p role="status">Layout published.</p>
       </If>
       <noscript>
         <p>Turn on JavaScript to edit Bricktory blocks. The regular Pages editor remains available.</p>
@@ -37,6 +43,26 @@ page EditBricktoryDraft() {
           <button class="ax-button" type="submit" data-variant="primary" disabled>Save draft</button>
         </form>
       </BricktoryEditor>
+      <If when={draft.publishable}>
+        <form
+          method="post"
+          action={action PublishBricktoryLayout}
+          class="legura-form"
+          data-bricktory="publish"
+        >
+          <input type="hidden" name="id" value={draft.id} />
+          <input type="hidden" name="expected_document" value={draft.document} />
+          <p>Publish the saved layout on this page's existing URL. Its plain-text content stays stored separately.</p>
+          <p class="ax-field__error" data-ax-field-error="expected_document" aria-live="polite"></p>
+          <p role="status" data-bricktory="publish-hint" hidden>Save your changes before publishing.</p>
+          <div>
+            <button class="ax-button" type="submit" data-variant="primary">Publish layout</button>
+          </div>
+        </form>
+      </If>
+      <If when={!draft.publishable}>
+        <p>Save at least one nonempty block to enable publishing.</p>
+      </If>
     </AdminFrame>
   }
 }
