@@ -4,12 +4,20 @@ import { Badge } from "@axonyx/ui/foundry/Badge"
 import { Card } from "@axonyx/ui/foundry/Card"
 import { Button } from "@axonyx/ui/foundry/Button"
 import { Input } from "@axonyx/ui/foundry/Input"
+import { Table } from "@axonyx/ui/foundry/Table"
+import { TableCaption } from "@axonyx/ui/foundry/TableCaption"
+import { TableHead } from "@axonyx/ui/foundry/TableHead"
+import { TableBody } from "@axonyx/ui/foundry/TableBody"
+import { TableRow } from "@axonyx/ui/foundry/TableRow"
+import { TableHeaderCell } from "@axonyx/ui/foundry/TableHeaderCell"
+import { TableCell } from "@axonyx/ui/foundry/TableCell"
 
 page AdminPages() {
   data listing: SitePageListing = loadSitePages(query.page ?? "1", query.status ?? "", query.q ?? "")
   data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <AdminPageHeader
         title="Pages"
         description="Create standalone pages such as About or Contact, separate from your blog."
@@ -36,63 +44,114 @@ page AdminPages() {
           <a class="legura-filter-reset" href={"/admin/pages?status=" + listing.status}>Clear search</a>
         </If>
       </form>
-      <Card>
-        <If when={listing.trash}>
-          <h2>Page Trash</h2>
-        </If>
-        <If when={!listing.trash}>
-          <h2>Site pages</h2>
-        </If>
-        <If when={listing.total == 0 && listing.search == "" && !listing.trash}>
-          <p>No pages yet. Create your first draft to get started.</p>
-        </If>
-        <If when={listing.total == 0 && listing.search == "" && listing.trash}>
-          <p>Trash is empty. Pages moved here are kept until you restore or permanently delete them.</p>
-        </If>
-        <If when={listing.total == 0 && listing.search != ""}>
-          <p>No matching pages. Try another title or clear the search.</p>
-        </If>
-        <Each items={listing.items} as="entry">
-          <div class="legura-links">
-            <If when={!listing.trash}>
-              <a href={"/admin/pages/" + entry.id + "/edit"}>{entry.title}</a>
-              <Badge>{entry.status}</Badge>
-            </If>
-            <If when={listing.trash}>
-              <strong>{entry.title}</strong>
-              <form method="post" action={action RestorePage}>
-                <input type="hidden" name="id" value={entry.id} />
-                <button type="submit" class="ax-button" data-variant="secondary">Restore as draft</button>
-              </form>
-              <If when={listing.can_delete}>
-                <a href={"/admin/pages/" + entry.id + "/delete"}>Delete permanently</a>
-              </If>
-            </If>
-            <span>{"/pages/" + entry.slug}</span>
-          </div>
-        </Each>
-        <If when={listing.total > 10}>
-          <nav class="legura-links" aria-label="Page list pagination">
-            <If when={listing.page > 1}>
-              <form method="get" action="/admin/pages">
-                <input type="hidden" name="status" value={listing.status} />
-                <input type="hidden" name="q" value={listing.search} />
-                <input type="hidden" name="page" value={listing.page - 1} />
-                <Button type="submit" variant="secondary">Previous page</Button>
-              </form>
-            </If>
-            <span>{"Page " + listing.page}</span>
-            <If when={listing.page * 10 < listing.total}>
-              <form method="get" action="/admin/pages">
-                <input type="hidden" name="status" value={listing.status} />
-                <input type="hidden" name="q" value={listing.search} />
-                <input type="hidden" name="page" value={listing.page + 1} />
-                <Button type="submit" variant="secondary">Next page</Button>
-              </form>
-            </If>
-          </nav>
-        </If>
-      </Card>
+      <If when={listing.total == 0}>
+        <Card>
+          <If when={listing.search == "" && !listing.trash}>
+            <h2>No pages yet</h2>
+            <p>Create your first draft to get started.</p>
+          </If>
+          <If when={listing.search == "" && listing.trash}>
+            <h2>Trash is empty</h2>
+            <p>Pages moved here are kept until you restore or permanently delete them.</p>
+          </If>
+          <If when={listing.search != ""}>
+            <h2>No matching pages</h2>
+            <p>Try another title or clear the search.</p>
+          </If>
+        </Card>
+      </If>
+      <If when={listing.total > 0}>
+        <Table
+          class="legura-pages-table"
+          role="region"
+          aria-label="Scrollable pages table"
+          tabindex="0"
+          zebra="true"
+        >
+          <TableCaption>
+            <If when={listing.trash}>Page Trash</If>
+            <If when={!listing.trash}>Site pages</If>
+          </TableCaption>
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell>Title and URL</TableHeaderCell>
+              <TableHeaderCell>Status</TableHeaderCell>
+              <TableHeaderCell>Actions</TableHeaderCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            <Each items={listing.items} as="entry">
+              <TableRow>
+                <TableHeaderCell scope="row">
+                  <If when={!listing.trash}>
+                    <a href={"/admin/pages/" + entry.id + "/edit"}>{entry.title}</a>
+                  </If>
+                  <If when={listing.trash}>
+                    <strong>{entry.title}</strong>
+                  </If>
+                  <p class="legura-hint">{"/pages/" + entry.slug}</p>
+                </TableHeaderCell>
+                <TableCell>
+                  <If when={listing.trash}>
+                    <Badge>Trash</Badge>
+                  </If>
+                  <If when={!listing.trash}>
+                    <Badge>{entry.status}</Badge>
+                  </If>
+                </TableCell>
+                <TableCell>
+                  <If when={!listing.trash}>
+                    <div class="legura-form-actions">
+                      <a
+                        href={"/admin/pages/" + entry.id + "/edit"}
+                        aria-label={"Edit page: " + entry.title}
+                      >Edit</a>
+                      <If when={showBricktory}>
+                        <a
+                          href={"/admin/bricktory/" + entry.id}
+                          aria-label={"Edit with Bricktory: " + entry.title}
+                        >Edit with Bricktory</a>
+                      </If>
+                    </div>
+                  </If>
+                  <If when={listing.trash}>
+                    <div class="legura-form-actions">
+                      <form method="post" action={action RestorePage}>
+                        <input type="hidden" name="id" value={entry.id} />
+                        <button type="submit" class="ax-button" data-variant="secondary">Restore as draft</button>
+                      </form>
+                      <If when={listing.can_delete}>
+                        <a href={"/admin/pages/" + entry.id + "/delete"}>Delete permanently</a>
+                      </If>
+                    </div>
+                  </If>
+                </TableCell>
+              </TableRow>
+            </Each>
+          </TableBody>
+        </Table>
+      </If>
+      <If when={listing.total > 10}>
+        <nav class="legura-links" aria-label="Page list pagination">
+          <If when={listing.page > 1}>
+            <form method="get" action="/admin/pages">
+              <input type="hidden" name="status" value={listing.status} />
+              <input type="hidden" name="q" value={listing.search} />
+              <input type="hidden" name="page" value={listing.page - 1} />
+              <Button type="submit" variant="secondary">Previous page</Button>
+            </form>
+          </If>
+          <span>{"Page " + listing.page}</span>
+          <If when={listing.page * 10 < listing.total}>
+            <form method="get" action="/admin/pages">
+              <input type="hidden" name="status" value={listing.status} />
+              <input type="hidden" name="q" value={listing.search} />
+              <input type="hidden" name="page" value={listing.page + 1} />
+              <Button type="submit" variant="secondary">Next page</Button>
+            </form>
+          </If>
+        </nav>
+      </If>
     </AdminFrame>
   }
 }

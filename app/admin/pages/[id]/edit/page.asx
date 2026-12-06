@@ -8,8 +8,9 @@ import { Select } from "@axonyx/ui/foundry/Select"
 page EditSitePage() {
   data entry: SitePage = loadSitePage(params.id)
   data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="Edit page">
         <p>{"Page URL: /pages/" + entry.slug}</p>
         <form
@@ -39,6 +40,9 @@ page EditSitePage() {
           </div>
         </form>
         <nav class="legura-links" aria-label="Page management">
+          <If when={showBricktory}>
+            <a href={"/admin/bricktory/" + entry.id}>Edit with Bricktory</a>
+          </If>
           <a href={"/admin/pages/" + entry.id + "/preview"}>Preview saved page</a>
           <If when={entry.status == "published"}>
             <a href={"/pages/" + entry.slug}>View public page</a>

@@ -125,6 +125,21 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261205010000_024_site_icon_media/up.sql"),
         include_str!("../db/migrations/20261205010000_024_site_icon_media/down.sql"),
     ),
+    (
+        "20261206000000_025",
+        include_str!("../db/migrations/20261206000000_025_bricktory_drafts/up.sql"),
+        include_str!("../db/migrations/20261206000000_025_bricktory_drafts/down.sql"),
+    ),
+    (
+        "20261206010000_026",
+        include_str!("../db/migrations/20261206010000_026_bricktory_publications/up.sql"),
+        include_str!("../db/migrations/20261206010000_026_bricktory_publications/down.sql"),
+    ),
+    (
+        "20261206020000_027",
+        include_str!("../db/migrations/20261206020000_027_blank_home_menu/up.sql"),
+        include_str!("../db/migrations/20261206020000_027_blank_home_menu/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -166,6 +181,9 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261203000000_022" => "site_starter",
                 "20261205000000_023" => "homepage",
                 "20261205010000_024" => "site_icon_media",
+                "20261206000000_025" => "bricktory_drafts",
+                "20261206010000_026" => "bricktory_publications",
+                "20261206020000_027" => "blank_home_menu",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -318,15 +336,44 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
     if count >= 24 {
         connection.prepare("SELECT site_icon_media_id FROM legura_general_settings LIMIT 0")?;
     }
+    if count >= 25 {
+        connection.prepare("SELECT page_id, document FROM legura_bricktory_drafts LIMIT 0")?;
+    }
+    if count >= 26 {
+        connection
+            .prepare("SELECT page_id, document FROM legura_bricktory_publications LIMIT 0")?;
+    }
     Ok(count)
 }
 
 pub fn validate(connection: &Connection) -> Result<()> {
-    if validate_structure(connection)? >= 3 {
+    let count = validate_structure(connection)?;
+    if count >= 3 {
         ensure!(
             crate::content_audit::audit(connection)?.invalid == 0,
             "Stored post content is invalid; backup verification refused"
         );
+    }
+    if count >= 25 {
+        let mut statement = connection.prepare("SELECT document FROM legura_bricktory_drafts")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        for document in rows {
+            ensure!(
+                crate::bricktory::canonical_document(&document?).is_some(),
+                "Invalid Bricktory draft; backup verification refused"
+            );
+        }
+    }
+    if count >= 26 {
+        let mut statement =
+            connection.prepare("SELECT document FROM legura_bricktory_publications")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        for document in rows {
+            ensure!(
+                crate::bricktory::is_publishable_document(&document?),
+                "Invalid published Bricktory layout; backup verification refused"
+            );
+        }
     }
     Ok(())
 }
@@ -511,7 +558,7 @@ mod tests {
     #[test]
     fn starter_migration_does_not_seed_an_existing_site() -> Result<()> {
         let db = Connection::open_in_memory()?;
-        let (starter, previous) = MIGRATIONS.split_last().expect("starter migration");
+        let (starter, previous) = MIGRATIONS[..22].split_last().expect("starter migration");
         for (_, up, _) in previous {
             db.execute_batch(up)?;
         }
@@ -557,6 +604,64 @@ mod tests {
         let post_count: usize =
             db.query_row("SELECT count(*) FROM legura_posts", [], |row| row.get(0))?;
         assert_eq!(post_count, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn blank_home_menu_seeds_only_new_blank_installations() -> Result<()> {
+        fn initialize(starter: &str, before_migration: bool) -> Result<Connection> {
+            let db = Connection::open_in_memory()?;
+            db.execute_batch("PRAGMA foreign_keys=ON;")?;
+            let (menu, previous) = MIGRATIONS.split_last().expect("blank home menu migration");
+            for (_, up, _) in previous {
+                db.execute_batch(up)?;
+            }
+            if !before_migration {
+                db.execute_batch(menu.1)?;
+            }
+            db.execute_batch(
+                "INSERT INTO legura_users (id, email, role) VALUES ('owner', 'owner@example.test', 'admin');",
+            )?;
+            db.execute(
+                "INSERT INTO legura_installation (id, site_name, admin_id, starter) VALUES (1, 'Example', 'owner', ?1)",
+                [starter],
+            )?;
+            if before_migration {
+                db.execute_batch(menu.1)?;
+            }
+            Ok(db)
+        }
+        let links = |db: &Connection| -> Result<Vec<String>> {
+            let mut statement = db.prepare(
+                "SELECT entry.href FROM legura_navigation_entries entry
+                 JOIN legura_menu_locations location ON location.menu_id = entry.menu_id
+                 WHERE location.location = 'header' AND entry.visible = 1 ORDER BY entry.position",
+            )?;
+            let result = statement
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(result)
+        };
+        let blank = initialize("blank", false)?;
+        assert_eq!(links(&blank)?, ["/"]);
+        assert_eq!(
+            blank.query_row("SELECT count(*) FROM legura_pages", [], |row| row
+                .get::<_, usize>(0))?,
+            0
+        );
+        assert_eq!(
+            blank.query_row("SELECT count(*) FROM legura_posts", [], |row| row
+                .get::<_, usize>(0))?,
+            0
+        );
+        assert_eq!(
+            links(&initialize("basic", false)?)?,
+            ["/", "/pages/about", "/posts"]
+        );
+        assert!(links(&initialize("blank", true)?)?.is_empty());
+        let (_, _, down) = MIGRATIONS.last().unwrap();
+        blank.execute_batch(down)?;
+        assert_eq!(links(&blank)?, ["/"]);
         Ok(())
     }
 

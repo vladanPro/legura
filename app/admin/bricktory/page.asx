@@ -1,0 +1,29 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { BricktoryEditor } from "@/components/BricktoryEditor"
+
+page BricktoryWorkspace() {
+  data showBricktory: Bool = loadBricktoryEnabled()
+  data admitted: Bool = loadBricktoryWorkspace()
+  data showAdmin: Bool = loadContentAdminControls()
+  return ASX {
+    <Head>
+      <Link rel="stylesheet" href="/bricktory/editor.css" />
+      <Script src="/bricktory/editor.js" type="module" />
+    </Head>
+    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={showBricktory}>
+      <AdminPageHeader
+        title="Bricktory"
+        description="Arrange Foundry blocks and see the result before building a page."
+      >
+        <a class="ax-button" data-variant="primary" href="/admin/pages/new?editor=bricktory">New page with Bricktory</a>
+        <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
+      </AdminPageHeader>
+      <p>This is a workspace preview. Blocks are not saved or published.</p>
+      <noscript>
+        <p>Turn on JavaScript to try the workspace preview. The regular Pages editor still works without it.</p>
+      </noscript>
+      <BricktoryEditor />
+    </AdminFrame>
+  }
+}

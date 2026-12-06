@@ -8,9 +8,10 @@ import { CodeBlock } from "@axonyx/ui/foundry/CodeBlock"
 import { OperationFeedback } from "@/components/OperationFeedback"
 
 page MediaLibrary() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data listing: AdminMediaPage = loadMediaLibrary(query.page ?? "1", query.cleanup_page ?? "1", true)
   return ASX {
-    <AdminFrame section="media">
+    <AdminFrame section="media" showBricktory={showBricktory}>
       <section aria-labelledby="media-heading" data-media-available={listing.available}>
         <AdminPageHeader
           title="Media library"

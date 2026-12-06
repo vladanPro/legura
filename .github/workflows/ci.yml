@@ -395,7 +395,9 @@ jobs:
       - name: Verify browser forms with and without JavaScript
         shell: pwsh
         run: |
+          $env:LEGURA_BRICKTORY = '1'
           ./scripts/smoke-auth.ps1 -Port 3941 -Mode javascript
+          $env:LEGURA_BRICKTORY = '0'
           ./scripts/smoke-auth.ps1 -Port 3941 -Mode native
       - name: Verify posts with and without JavaScript
         shell: pwsh

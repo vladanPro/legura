@@ -1,0 +1,17 @@
+component BricktoryIcon() {
+  return ASX {
+    <svg
+      class="ax-icon"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 15h18v5H3z M7 10h14v5H7z M13 5h8v5h-8z M12 15v5 M15 10v5" />
+    </svg>
+  }
+}

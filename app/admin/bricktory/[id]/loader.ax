@@ -1,0 +1,23 @@
+export type BricktoryDraft {
+  id: String
+  title: String
+  slug: String
+  document: String
+  publishable: Bool
+  layout_published: Bool
+}
+
+export query loadBricktoryDraft(id: String) -> BricktoryDraft {
+  data enabled = Native.call("legura.bricktory.enabled", null)
+  require enabled else notFound()
+  require Auth.subject else forbidden()
+  data user = db.legura_users.where({ id: Auth.subject }).first()
+  require user else forbidden()
+  data allowed = Native.call("legura.auth.allows", { role: user["role"], capability: "manage_content" })
+  require allowed else forbidden()
+  data rows = db.query("SELECT page.id, page.title, page.slug, COALESCE(draft.document, '') AS document, CASE WHEN page.status = 'published' AND pub.page_id IS NOT NULL THEN 1 ELSE 0 END AS layout_published FROM legura_pages page LEFT JOIN legura_bricktory_drafts draft ON draft.page_id = page.id LEFT JOIN legura_bricktory_publications pub ON pub.page_id = page.id WHERE page.id = ? AND page.trashed = 0", input.id)
+  data page = rows[0]
+  require page else notFound()
+  data publishable = Native.call("legura.bricktory.is_publishable", page["document"])
+  return { id: page["id"], title: page["title"], slug: page["slug"], document: page["document"], publishable: publishable, layout_published: page["layout_published"] == 1 }
+}

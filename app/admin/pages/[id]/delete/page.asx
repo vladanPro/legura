@@ -6,9 +6,10 @@ import { FieldLabel } from "@axonyx/ui/foundry/FieldLabel"
 import { Input } from "@axonyx/ui/foundry/Input"
 
 page DeletePageConfirmation() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data entry: SitePage = loadDeletablePage(params.id)
   return ASX {
-    <AdminFrame section="pages">
+    <AdminFrame section="pages" showBricktory={showBricktory}>
       <Card title="Delete page">
         <h2>{entry.title}</h2>
         <p id="page-delete-warning">This permanently deletes the page and removes it from all menus. It cannot be undone.</p>

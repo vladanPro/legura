@@ -4,10 +4,11 @@ import { Card } from "@axonyx/ui/foundry/Card"
 import { Select } from "@axonyx/ui/foundry/Select"
 
 page LanguageSettings() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data preferences: LanguagePreferences = loadLanguagePreferences()
   const translate = I18n.withLocale(preferences.admin_language)
   return ASX {
-    <AdminFrame section="language">
+    <AdminFrame section="language" showBricktory={showBricktory}>
       <section lang={preferences.admin_language}>
         <AdminPageHeader
           title={translate("language.title")}

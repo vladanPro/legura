@@ -25,6 +25,36 @@ export type AxSessionsUpdateInput {
   expires_at_unix: Optional<Int>
 }
 
+export type LeguraBricktoryDraftsRow {
+  page_id: String
+  document: String
+}
+
+export type LeguraBricktoryDraftsCreateInput {
+  page_id: String
+  document: String
+}
+
+export type LeguraBricktoryDraftsUpdateInput {
+  page_id: Optional<String>
+  document: Optional<String>
+}
+
+export type LeguraBricktoryPublicationsRow {
+  page_id: String
+  document: String
+}
+
+export type LeguraBricktoryPublicationsCreateInput {
+  page_id: String
+  document: String
+}
+
+export type LeguraBricktoryPublicationsUpdateInput {
+  page_id: Optional<String>
+  document: Optional<String>
+}
+
 export type LeguraCategoriesRow {
   id: String
   name: String

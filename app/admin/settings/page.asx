@@ -6,10 +6,11 @@ import { Input } from "@axonyx/ui/foundry/Input"
 import { Select } from "@axonyx/ui/foundry/Select"
 
 page Settings() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data mediaAvailable: Bool = loadAdminMediaAvailability()
   data settings: GeneralSettings = loadGeneralSettings()
   return ASX {
-    <AdminFrame section="settings">
+    <AdminFrame section="settings" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Settings"
         description="Manage the public site and check which services are configured."

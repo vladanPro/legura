@@ -76,13 +76,42 @@ async function submitValidation(button, field, expected) {
 }
 
 async function submitSuccess(button) {
-  const responsePromise = page.waitForResponse((response) =>
-    response.url().includes("/__axonyx/action?") && response.request().method() === "POST"
-  );
   await page.getByRole("button", { name: button, exact: true }).focus();
-  await page.keyboard.press("Enter");
-  const response = await responsePromise;
-  assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
+  const mainFrame = page.mainFrame();
+  // A redirect can reload the same URL, so matching the current URL is not enough.
+  const redirect = page.waitForEvent("framenavigated", { predicate: (frame) => frame === mainFrame });
+  const action = page.waitForResponse((response) =>
+    response.url().includes("/__axonyx/action?") && response.request().method() === "POST"
+  ).then((response) => {
+    assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
+  });
+  try {
+    await Promise.all([action, redirect, page.keyboard.press("Enter")]);
+    await page.waitForLoadState("domcontentloaded");
+  } catch (cause) {
+    throw new Error(`Could not complete "${button}" at ${page.url()}`, { cause });
+  }
+}
+
+async function focusAppearance(field) {
+  return field.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+    const css = getComputedStyle(node);
+    return { border: css.borderColor, width: css.borderWidth, shadow: css.boxShadow, outline: css.outlineStyle };
+  });
+}
+
+function assertOnlyBorderChanged(before, after) {
+  assert.notEqual(after.border, before.border, "Focus must change the existing border color");
+  assert.ok(Number.parseFloat(after.width) > 0, "Focus border must be visible");
+  assert.deepEqual(after, { ...before, border: after.border, outline: "none" });
+}
+
+async function assertBorderOnlyFocus(field) {
+  await field.evaluate(node => node.blur());
+  const before = await focusAppearance(field);
+  await field.focus();
+  assertOnlyBorderChanged(before, await focusAppearance(field));
 }
 
 async function checkForm(heading, fields) {
@@ -126,13 +155,11 @@ async function checkKeyboardOrder(fields, button) {
     await page.keyboard.press("Tab");
     assert.equal(await page.locator(`#${field}`).evaluate((node) => node === document.activeElement), true, `Tab did not reach ${field}`);
   }
-  await page.keyboard.press("Tab");
   const submit = page.getByRole("button", { name: button, exact: true });
+  const before = await focusAppearance(submit);
+  await page.keyboard.press("Tab");
   assert.equal(await submit.evaluate((node) => node === document.activeElement), true);
-  assert.ok(await submit.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
-  }), "Keyboard submit focus is not visible");
+  assertOnlyBorderChanged(before, await focusAppearance(submit));
 }
 
 async function captureMobile(name) {
@@ -240,6 +267,17 @@ try {
   await page.getByLabel("Setup token", { exact: true }).fill(setupToken);
   await submitSuccess("Create installation");
   await page.waitForURL(`${baseUrl}/admin`);
+  const blankSite = await context.newPage();
+  try {
+    await blankSite.goto(baseUrl + "/");
+    const navigation = blankSite.getByRole("navigation", { name: "Public navigation", exact: true });
+    const homeLink = navigation.getByRole("link", { name: "Home", exact: true });
+    assert.equal(await homeLink.getAttribute("href"), "/");
+    assert.equal(await navigation.getByRole("link").count(), 1);
+    assert.equal(await blankSite.getByRole("navigation", { name: "Footer navigation", exact: true }).count(), 0);
+  } finally {
+    await blankSite.close();
+  }
   await page.locator("p").filter({ hasText: email }).waitFor();
   await page.reload();
   await page.locator("p").filter({ hasText: email }).waitFor();
@@ -247,6 +285,171 @@ try {
   assert.equal(await adminNav.locator('svg.ax-icon--admin[aria-hidden="true"]').count(), 12);
   await adminNav.getByRole("link", { name: "Manage posts", exact: true }).waitFor();
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
+  const bricktoryEnabled = process.env.LEGURA_BRICKTORY === "1";
+  const bricktory = adminNav.getByRole("link", { name: "Bricktory", exact: true });
+  assert.equal(await bricktory.count(), bricktoryEnabled ? 1 : 0);
+  if (bricktoryEnabled) {
+    const anonymous = await fetch(baseUrl + "/admin/bricktory", { redirect: "manual" });
+    assert.equal(anonymous.status, 403);
+    assert.equal(await bricktory.locator('svg[aria-hidden="true"]').count(), 1);
+    await bricktory.click();
+    await page.getByRole("heading", { name: "Bricktory", level: 1 }).waitFor();
+    assert.equal(await bricktory.getAttribute("aria-current"), "true");
+    if (mode === "javascript") {
+      const add = page.getByText("+ Add block", { exact: true });
+      const preview = page.locator('[data-bricktory="preview"]');
+      const blocks = page.getByRole("list", { name: "Page blocks" });
+      await add.click();
+      await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Heading 1" }));
+      await page.getByRole("textbox", { name: "Heading 1" }).fill("About Legura");
+      await add.click();
+      await page.getByRole("button", { name: "Text", exact: true }).click();
+      await assertBorderOnlyFocus(page.getByRole("textbox", { name: "Text 2" }));
+      await page.getByRole("textbox", { name: "Text 2" }).fill("<strong>Plain text</strong>");
+      assert.equal(await preview.locator("strong").count(), 0);
+      await blocks.getByRole("listitem").nth(1).getByRole("button", { name: "Move up" }).click();
+      assert.deepEqual(await preview.locator("h3, p:not([hidden])").allTextContents(),
+        ["<strong>Plain text</strong>", "About Legura"]);
+      await blocks.getByRole("listitem").first().getByRole("button", { name: "Remove" }).click();
+      assert.deepEqual(await preview.locator("h3, p:not([hidden])").allTextContents(), ["About Legura"]);
+      await page.reload();
+      await preview.getByText("Add a heading or text block to start.").waitFor();
+      assert.equal(await blocks.getByRole("listitem").count(), 0);
+    }
+    await page.getByRole("link", { name: "Back to Pages" }).click();
+    await page.waitForURL(baseUrl + "/admin/pages");
+    await bricktory.waitFor();
+    if (mode === "javascript") {
+      await page.getByRole("link", { name: "New page", exact: true }).click();
+      await page.getByLabel("Title", { exact: true }).fill("Bricktory proof");
+      await page.getByLabel("Content", { exact: true }).fill("Original public body");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-proof");
+      await submitSuccess("Save draft");
+      await page.waitForURL(baseUrl + "/admin/pages");
+      const editPage = page.getByRole("link", { name: "Bricktory proof", exact: true });
+      const editPath = await editPage.getAttribute("href");
+      assert.match(editPath, /^\/admin\/pages\/[^/]+\/edit$/);
+      await editPage.click();
+      await page.waitForURL(baseUrl + editPath);
+      await bricktory.waitFor();
+      const editWithBricktory = page.getByRole("link", { name: "Edit with Bricktory", exact: true });
+      assert.equal(await editWithBricktory.getAttribute("href"), editPath.replace(/^\/admin\/pages\/(.+)\/edit$/, "/admin/bricktory/$1"));
+      await assertBorderOnlyFocus(page.getByLabel("Status", { exact: true }));
+      await page.getByLabel("Status", { exact: true }).selectOption("published");
+      await submitSuccess("Save changes");
+      await page.goto(baseUrl + "/admin/pages");
+      await page.getByRole("link", { name: "Edit with Bricktory: Bricktory proof", exact: true }).click();
+      await page.getByText("+ Add block", { exact: true }).click();
+      await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await page.getByRole("textbox", { name: "Heading 1" }).fill("Private <draft>");
+      await submitSuccess("Save draft");
+      await page.waitForURL((location) => location.searchParams.has("saved"));
+      await page.reload();
+      assert.equal(await page.getByRole("textbox", { name: "Heading 1" }).inputValue(), "Private <draft>");
+      const anonymousDraft = await fetch(page.url(), { redirect: "manual" });
+      assert.equal(anonymousDraft.status, 403);
+      const publicPage = await fetch(baseUrl + "/pages/bricktory-proof");
+      assert.equal(publicPage.status, 200);
+      const publicHtml = await publicPage.text();
+      assert.ok(publicHtml.includes("Original public body"));
+      assert.ok(!publicHtml.includes("Private &lt;draft&gt;") && !publicHtml.includes("Private <draft>"));
+      const layoutUrl = new URL(page.url()).pathname;
+      await submitSuccess("Publish layout");
+      await page.waitForURL(location => location.searchParams.has("published"));
+      const readPublicLayout = async (path, expectedText, absentText) => {
+        const response = await fetch(baseUrl + path);
+        assert.equal(response.status, 200);
+        const html = await response.text();
+        assert.match(html, /data-bricktory-layout="published"/);
+        assert.ok(html.includes(expectedText), `Missing layout text at ${path}`);
+        assert.ok(!html.includes(absentText), `Private or obsolete text appeared at ${path}`);
+        assert.ok(!html.includes("/bricktory/editor.js"), "Public layout loaded the editor");
+      };
+      await readPublicLayout("/pages/bricktory-proof", "Private &lt;draft&gt;", "Original public body");
+      await page.getByRole("textbox", { name: "Heading 1" }).fill("Second layout");
+      assert.equal(await page.getByRole("button", { name: "Publish layout", exact: true }).isDisabled(), true);
+      await submitSuccess("Save draft");
+      await page.waitForURL(location => location.searchParams.has("saved"));
+      await readPublicLayout("/pages/bricktory-proof", "Private &lt;draft&gt;", "Second layout");
+      await submitSuccess("Publish layout");
+      await page.waitForURL(location => location.searchParams.has("published"));
+      await readPublicLayout("/pages/bricktory-proof", "Second layout", "Private &lt;draft&gt;");
+      await page.goto(baseUrl + editPath);
+      assert.equal(await page.getByLabel("Content", { exact: true }).inputValue(), "Original public body");
+      await page.goto(baseUrl + "/admin/appearance/customize");
+      await page.locator("#homepage-page").selectOption({ label: "Bricktory proof" });
+      await submitSuccess("Save homepage");
+      await readPublicLayout("/", "Second layout", "Original public body");
+      await page.goto(baseUrl + "/admin/appearance/customize");
+      await page.locator("#homepage-page").selectOption("");
+      await submitSuccess("Save homepage");
+      await page.goto(baseUrl + layoutUrl);
+      await bricktory.click();
+      await page.getByRole("link", { name: "New page with Bricktory", exact: true }).click();
+      await page.getByLabel("Title", { exact: true }).fill("New Bricktory page");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-proof");
+      await submitValidation("Create Bricktory draft", "slug", "This page URL is already in use.");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-fresh");
+      assert.equal(await page.getByLabel("Content", { exact: true }).count(), 0);
+      await submitSuccess("Create Bricktory draft");
+      await page.waitForURL((location) => /^\/admin\/bricktory\/[^/]+$/.test(location.pathname));
+      await page.getByRole("heading", { name: "New Bricktory page", level: 1 }).waitFor();
+      await page.getByText("+ Add block", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("list", { name: "Page blocks" }).getByRole("listitem").count(), 0);
+      const unpublishedPage = await fetch(baseUrl + "/pages/bricktory-fresh");
+      assert.equal(unpublishedPage.status, 404);
+      await page.getByRole("link", { name: "Back to Pages" }).click();
+      await page.getByRole("link", { name: "Edit with Bricktory: New Bricktory page", exact: true }).waitFor();
+      const table = page.getByRole("table", { name: "Site pages" });
+      const rows = table.locator("tbody tr");
+      assert.equal(await rows.count(), 2);
+      assert.notEqual(
+        await rows.nth(0).evaluate((row) => getComputedStyle(row).backgroundColor),
+        await rows.nth(1).evaluate((row) => getComputedStyle(row).backgroundColor),
+        "Even Pages rows should visibly differ from odd rows",
+      );
+      const draftRow = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /New Bricktory page/ }) });
+      assert.equal(await draftRow.getByRole("cell", { name: "draft", exact: true }).count(), 1);
+      await draftRow.getByRole("link", { name: "Edit page: New Bricktory page", exact: true }).click();
+      await submitSuccess("Move to Trash");
+      await page.waitForURL(baseUrl + "/admin/pages?status=trash");
+      const trashRow = page.getByRole("table", { name: "Page Trash" }).getByRole("row").filter({ hasText: "New Bricktory page" });
+      await trashRow.getByRole("link", { name: "Delete permanently", exact: true }).waitFor();
+      await submitSuccess("Restore as draft");
+      await page.waitForURL(baseUrl + "/admin/pages?status=trash");
+      await page.getByRole("heading", { name: "Trash is empty" }).waitFor();
+      await page.goto(baseUrl + "/admin/navigation");
+      await page.getByLabel("Menu name", { exact: true }).fill("Workspace proof");
+      await submitSuccess("Create menu");
+      const chooseMenu = page.getByRole("form", { name: "Choose a menu" });
+      await chooseMenu.getByLabel("Menu to edit").selectOption({ label: "Workspace proof" });
+      await chooseMenu.getByRole("button", { name: "Open menu", exact: true }).click();
+      const previewNavigation = page.getByRole("navigation", { name: "Saved menu preview links" });
+      await page.getByLabel("Built-in link", { exact: true }).selectOption("home");
+      await page.locator("#navigation-route-position").fill("10");
+      await submitSuccess("Add built-in link");
+      await previewNavigation.getByRole("link", { name: "Home", exact: true }).waitFor();
+      await page.getByLabel("Page", { exact: true }).selectOption({ label: "Bricktory proof" });
+      await submitSuccess("Add page");
+      await previewNavigation.getByRole("link", { name: "Bricktory proof", exact: true }).waitFor();
+      assert.deepEqual(await previewNavigation.getByRole("link").allTextContents(), ["Home", "Bricktory proof"]);
+      const homeItem = page.locator(".legura-navigation-item").filter({ hasText: "Home" });
+      await homeItem.locator("summary").click();
+      await homeItem.getByLabel("Visibility").selectOption("0");
+      await submitSuccess("Save link");
+      await homeItem.locator("summary").getByText("Hidden", { exact: true }).waitFor();
+      assert.equal(await previewNavigation.getByRole("link", { name: "Home", exact: true }).count(), 0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Navigation workspace overflows on mobile");
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+    await adminNav.getByRole("link", { name: "Overview" }).click();
+    await page.waitForURL(baseUrl + "/admin");
+  } else {
+    const disabled = await context.request.get(baseUrl + "/admin/bricktory", { maxRedirects: 0 });
+    assert.equal(disabled.status(), 404);
+  }
   const sidebarBrand = page.locator('.legura-sidebar-brand');
   assert.equal(await sidebarBrand.getAttribute('href'), '/');
   assert.equal(await sidebarBrand.locator('img').getAttribute('src'), '/legura-mark.svg');
@@ -270,6 +473,7 @@ try {
     await page.waitForURL(baseUrl + path);
     await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
     const selected = adminNav.locator('[data-active="true"]');
+    assert.equal(await bricktory.count(), Number(bricktoryEnabled), `Bricktory visibility on ${path}`);
     assert.equal(await selected.count(), 1);
     assert.equal(await selected.getAttribute("href"), path);
     assert.equal(await selected.getAttribute("aria-current"), "true");
@@ -415,7 +619,7 @@ try {
   console.log(`Legura browser auth passed (${mode}): keyboard setup, login HTTP checks, linked validation, skip navigation, 320/390px forms, private session, reload and logout.`);
   console.log(`QA screenshots: ${results}`);
 } catch (error) {
-  console.error({ mode, path: new URL(page.url()).pathname, headings: await page.locator("h1").allTextContents(), responses, errors });
+  console.error({ mode, path: page.url(), responses: responses.slice(-20), errors });
   throw error;
 } finally {
   await context.close();

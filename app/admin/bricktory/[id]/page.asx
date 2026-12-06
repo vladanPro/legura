@@ -1,0 +1,69 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { BricktoryEditor } from "@/components/BricktoryEditor"
+
+page EditBricktoryDraft() {
+  data showBricktory: Bool = loadBricktoryEnabled()
+  data draft: BricktoryDraft = loadBricktoryDraft(params.id)
+  data showAdmin: Bool = loadContentAdminControls()
+  return ASX {
+    <Head>
+      <Link rel="stylesheet" href="/bricktory/editor.css" />
+      <Script src="/bricktory/editor.js" type="module" />
+    </Head>
+    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={showBricktory}>
+      <AdminPageHeader
+        title={draft.title}
+        description="Bricktory draft. Saving does not change the public page."
+      >
+        <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
+        <If when={draft.layout_published}>
+          <a class="ax-button" data-variant="secondary" href={"/pages/" + draft.slug}>View public page</a>
+        </If>
+      </AdminPageHeader>
+      <If when={query.saved == "1"}>
+        <p role="status">Draft saved.</p>
+      </If>
+      <If when={query.published == "1" && draft.layout_published}>
+        <p role="status">Layout published.</p>
+      </If>
+      <noscript>
+        <p>Turn on JavaScript to edit Bricktory blocks. The regular Pages editor remains available.</p>
+      </noscript>
+      <BricktoryEditor>
+        <form
+          method="post"
+          action={action SaveBricktoryDraft}
+          data-bricktory="save"
+          data-ax-retain-fields="document"
+        >
+          <input type="hidden" name="id" value={draft.id} />
+          <input type="hidden" name="document" value={draft.document} />
+          <p class="ax-field__error" data-ax-field-error="document" aria-live="polite"></p>
+          <p data-bricktory="limit" role="status" hidden>This draft is too large. Shorten the text to enable saving.</p>
+          <button class="ax-button" type="submit" data-variant="primary" disabled>Save draft</button>
+        </form>
+      </BricktoryEditor>
+      <If when={draft.publishable}>
+        <form
+          method="post"
+          action={action PublishBricktoryLayout}
+          class="legura-form"
+          data-bricktory="publish"
+        >
+          <input type="hidden" name="id" value={draft.id} />
+          <input type="hidden" name="expected_document" value={draft.document} />
+          <p>Publish the saved layout on this page's existing URL. Its plain-text content stays stored separately.</p>
+          <p class="ax-field__error" data-ax-field-error="expected_document" aria-live="polite"></p>
+          <p role="status" data-bricktory="publish-hint" hidden>Save your changes before publishing.</p>
+          <div>
+            <button class="ax-button" type="submit" data-variant="primary">Publish layout</button>
+          </div>
+        </form>
+      </If>
+      <If when={!draft.publishable}>
+        <p>Save at least one nonempty block to enable publishing.</p>
+      </If>
+    </AdminFrame>
+  }
+}

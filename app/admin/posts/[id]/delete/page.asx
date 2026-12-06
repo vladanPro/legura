@@ -6,9 +6,10 @@ import { Input } from "@axonyx/ui/foundry/Input"
 import { AdminFrame } from "@/components/AdminFrame"
 
 page DeletePostConfirmation() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data post: Post = loadDeletablePost(params.id)
   return ASX {
-    <AdminFrame section="posts">
+    <AdminFrame section="posts" showBricktory={showBricktory}>
       <Card title="Delete post">
         <div class="legura-identity">
           <h2>{post.title}</h2>

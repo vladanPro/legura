@@ -3,6 +3,7 @@ import { PostFields } from "@/components/PostFields"
 import { AdminFrame } from "@/components/AdminFrame"
 
 page EditPost() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data post: PostForEditor = loadEditablePost(params.id)
   data showAdmin: Bool = loadContentAdminControls()
   return ASX {
@@ -13,7 +14,7 @@ page EditPost() {
       />
       <Script src="/content-editor/host.js" type="module" />
     </Head>
-    <AdminFrame section="posts" showAdmin={showAdmin}>
+    <AdminFrame section="posts" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="Edit post">
         <form
           method="post"

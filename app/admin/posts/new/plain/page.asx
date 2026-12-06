@@ -1,6 +1,7 @@
 import { NewPostForm } from "@/components/NewPostForm"
 
 page NewPlainPost() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data title: String = loadNewPlainPostTitle()
   data showAdmin: Bool = loadContentAdminControls()
   return ASX {
@@ -12,6 +13,7 @@ page NewPlainPost() {
       <Script src="/content-editor/host.js" type="module" />
     </Head>
     <NewPostForm
+      showBricktory={showBricktory}
       title={title}
       showAdmin={showAdmin}
       format="plain-text"

@@ -7,13 +7,14 @@ import { AdminPageHeader } from "@/components/AdminPageHeader"
 import { CustomizerPreview } from "@/components/CustomizerPreview"
 
 page Customize() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data administrator: Administrator = loadAdministrator()
   data appearance: PublicAppearance = loadPublicAppearance()
   data homepage: HomepageSettings = loadHomepageSettings()
   data branding: SiteBranding = loadSiteBranding()
   data identity: PublicSiteIdentity = loadPublicSiteIdentity()
   return ASX {
-    <AdminFrame section="appearance">
+    <AdminFrame section="appearance" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Customize"
         description="Change the homepage and appearance of your public site. These settings carry over when you switch themes."

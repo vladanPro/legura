@@ -1,0 +1,25 @@
+component SitePageStory(title = "", body = "", blocks = null, contentLanguage = "en", backHref = "", backLabel = "") {
+  return ASX {
+    <article class="legura-story">
+      <If when={backHref != ""}>
+        <a href={backHref}>{backLabel}</a>
+      </If>
+      <h1 lang={contentLanguage}>{title}</h1>
+      <If when={blocks}>
+        <div class="legura-story__body" lang={contentLanguage} data-bricktory-layout="published">
+          <Each items={blocks} as="block">
+            <If when={block.kind == "heading"}>
+              <h2>{block.text}</h2>
+            </If>
+            <If when={block.kind == "text"}>
+              <p>{block.text}</p>
+            </If>
+          </Each>
+        </div>
+      </If>
+      <If when={!blocks}>
+        <div class="legura-story__body" lang={contentLanguage}>{body}</div>
+      </If>
+    </article>
+  }
+}

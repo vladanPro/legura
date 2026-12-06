@@ -19,8 +19,10 @@ export type NavigationPageOption {
 
 export type NavigationSettings {
   selected_id: String
+  selected_name: String
   menus: NavigationMenu[]
   items: NavigationItem[]
+  preview: PublicMenuItem[]
   pages: NavigationPageOption[]
   header_id: String
   footer_id: String
@@ -34,10 +36,12 @@ export query loadNavigationSettings(menu: String = "", search: String = "") -> N
   require administrator else forbidden()
   require administrator["role"] == "admin" else forbidden()
   data menus = db.query("SELECT id, name FROM legura_menus ORDER BY name, id")
-  data selected = db.query("SELECT COALESCE((SELECT id FROM legura_menus WHERE id = ?), (SELECT id FROM legura_menus ORDER BY name, id LIMIT 1), '') AS id", input.menu)
+  data selected = db.query("SELECT COALESCE((SELECT id FROM legura_menus WHERE id = ?), (SELECT menu_id FROM legura_menu_locations WHERE location = 'header'), (SELECT id FROM legura_menus ORDER BY name, id LIMIT 1), '') AS id", input.menu)
   data selectedId = selected[0]["id"]
+  data named = db.query("SELECT COALESCE((SELECT name FROM legura_menus WHERE id = ?), '') AS name", selectedId)
   data items = db.query("SELECT entry_id, kind, title, status, position, visible FROM legura_navigation_entries WHERE menu_id = ? ORDER BY position, kind, entry_id", selectedId)
+  data preview = db.query("SELECT href, title FROM legura_navigation_entries WHERE menu_id = ? AND visible = 1 AND status = 'published' ORDER BY position, kind, entry_id", selectedId)
   data pages = db.query("SELECT id, title FROM legura_pages WHERE status = 'published' AND instr(lower(title), lower(substr(?, 1, 160))) > 0 AND NOT EXISTS (SELECT 1 FROM legura_menu_items WHERE menu_id = ? AND page_id = legura_pages.id) ORDER BY title, id LIMIT 50", input.search, selectedId)
   data locations = db.query("SELECT COALESCE((SELECT menu_id FROM legura_menu_locations WHERE location = 'header'), '') AS header_id, COALESCE((SELECT menu_id FROM legura_menu_locations WHERE location = 'footer'), '') AS footer_id")
-  return { selected_id: selectedId, menus: menus, items: items, pages: pages, header_id: locations[0]["header_id"], footer_id: locations[0]["footer_id"], has_items: items.length > 0, has_pages: pages.length > 0 }
+  return { selected_id: selectedId, selected_name: named[0]["name"], menus: menus, items: items, preview: preview, pages: pages, header_id: locations[0]["header_id"], footer_id: locations[0]["footer_id"], has_items: items.length > 0, has_pages: pages.length > 0 }
 }
