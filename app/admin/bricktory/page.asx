@@ -10,7 +10,7 @@ page BricktoryWorkspace() {
       <Link rel="stylesheet" href="/bricktory/editor.css" />
       <Script src="/bricktory/editor.js" type="module" />
     </Head>
-    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={admitted}>
+    <AdminFrame section="bricktory" showAdmin={showAdmin}>
       <AdminPageHeader
         title="Bricktory"
         description="Arrange Foundry blocks and see the result before building a page."

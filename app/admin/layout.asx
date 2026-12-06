@@ -1,6 +1,7 @@
 import { BackofficeFrame } from "@/components/BackofficeFrame"
 
 page AdminLayout() {
+  data adminBricktoryEnabled: Bool = loadBricktoryEnabled()
   return ASX {
     <Head>
       <Link rel="icon" href="/legura-mark.svg" type="image/svg+xml" />

@@ -288,6 +288,10 @@ try {
       await submitSuccess("Save draft");
       await page.waitForURL(baseUrl + "/admin/pages");
       await page.getByRole("link", { name: "Bricktory proof", exact: true }).click();
+      await bricktory.waitFor();
+      const editWithBricktory = page.getByRole("link", { name: "Edit with Bricktory", exact: true });
+      const editPath = new URL(page.url()).pathname;
+      assert.equal(await editWithBricktory.getAttribute("href"), editPath.replace(/^\/admin\/pages\/(.+)\/edit$/, "/admin/bricktory/$1"));
       await page.getByLabel("Status", { exact: true }).selectOption("published");
       await submitSuccess("Save changes");
       await page.goto(baseUrl + "/admin/pages");
@@ -352,6 +356,7 @@ try {
     await page.waitForURL(baseUrl + path);
     await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
     const selected = adminNav.locator('[data-active="true"]');
+    assert.equal(await bricktory.count(), Number(bricktoryEnabled), `Bricktory visibility on ${path}`);
     assert.equal(await selected.count(), 1);
     assert.equal(await selected.getAttribute("href"), path);
     assert.equal(await selected.getAttribute("aria-current"), "true");

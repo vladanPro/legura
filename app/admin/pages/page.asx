@@ -10,7 +10,7 @@ page AdminPages() {
   data showAdmin: Bool = loadContentAdminControls()
   data showBricktory: Bool = loadBricktoryEnabled()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
+    <AdminFrame section="pages" showAdmin={showAdmin}>
       <AdminPageHeader
         title="Pages"
         description="Create standalone pages such as About or Contact, separate from your blog."

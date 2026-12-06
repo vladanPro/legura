@@ -6,10 +6,9 @@ import { AdminPageHeader } from "@/components/AdminPageHeader"
 
 page Administration() {
   data overview: AdminOverview = loadAdminOverview()
-  data showBricktory: Bool = loadBricktoryEnabled()
   const administrator = overview.administrator
   return ASX {
-    <AdminFrame showBricktory={showBricktory}>
+    <AdminFrame>
       <AdminPageHeader
         title="Administration"
         description="Content, drafts and publishing in one workspace."

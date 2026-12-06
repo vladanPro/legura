@@ -2,9 +2,10 @@
 
 Bricktory is an experimental, built-in entry point for a future visual Pages
 editor. It is off by default. Set the server process environment variable
-`LEGURA_BRICKTORY=1` and restart the compiled server to reveal its link on the
-Dashboard and in Pages. The route requires the existing content-management
-permission; when disabled, an authorized visitor cannot open the workspace.
+`LEGURA_BRICKTORY=1` and restart the compiled server to reveal its link in the
+shared admin navigation for content managers. The route requires the existing
+content-management permission; when disabled, an authorized visitor cannot
+open the workspace.
 
 The top-level workspace is a sandbox: reloading clears it. To persist a draft,
 open **Edit with Bricktory** next to an existing page in Pages. The editor needs

@@ -11,7 +11,7 @@ page NewSitePage() {
   data showBricktory: Bool = loadBricktoryEnabled()
   const bricktory = showBricktory && query.editor == "bricktory"
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
+    <AdminFrame section="pages" showAdmin={showAdmin}>
       <Card title="New page">
         <If when={bricktory}>
           <p>Choose a title and URL slug, then build the page in Bricktory. The page starts as a private draft.</p>
