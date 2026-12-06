@@ -1,4 +1,5 @@
 import { AppShell } from "@axonyx/ui/foundry/AppShell"
+import { FoundryIcon } from "@axonyx/ui/foundry/FoundryIcon"
 import { Sidebar } from "@axonyx/ui/foundry/Sidebar"
 import { SidebarHeader } from "@axonyx/ui/foundry/SidebarHeader"
 import { SidebarSection } from "@axonyx/ui/foundry/SidebarSection"
@@ -16,34 +17,73 @@ component AdminFrame(section = "overview", showAdmin = true, showContent = true)
         </SidebarHeader>
         <nav class="legura-admin-nav" aria-label="Administration">
           <If when={showAdmin}>
-            <SidebarItem href="/admin" active={section == "overview"}>Overview</SidebarItem>
+            <SidebarItem href="/admin" active={section == "overview"}>
+              <FoundryIcon icon="admin-home" />
+              <span>Overview</span>
+            </SidebarItem>
           </If>
           <If when={showContent}>
             <SidebarSection title="Content">
-              <SidebarItem href="/admin/posts" active={section == "posts"}>Manage posts</SidebarItem>
-              <SidebarItem href="/admin/pages" active={section == "pages"}>Pages</SidebarItem>
+              <SidebarItem href="/admin/posts" active={section == "posts"}>
+                <FoundryIcon icon="admin-posts" />
+                <span>Manage posts</span>
+              </SidebarItem>
+              <SidebarItem href="/admin/pages" active={section == "pages"}>
+                <FoundryIcon icon="admin-pages" />
+                <span>Pages</span>
+              </SidebarItem>
               <If when={showAdmin}>
-                <SidebarItem href="/admin/categories" active={section == "categories"}>Categories</SidebarItem>
-                <SidebarItem href="/admin/media" active={section == "media"}>Media</SidebarItem>
+                <SidebarItem href="/admin/categories" active={section == "categories"}>
+                  <FoundryIcon icon="admin-categories" />
+                  <span>Categories</span>
+                </SidebarItem>
+                <SidebarItem href="/admin/media" active={section == "media"}>
+                  <FoundryIcon icon="admin-media" />
+                  <span>Media</span>
+                </SidebarItem>
               </If>
             </SidebarSection>
           </If>
           <If when={showAdmin}>
             <SidebarSection title="Website">
-              <SidebarItem href="/admin/settings" active={section == "settings"}>Settings</SidebarItem>
-              <SidebarItem href="/admin/appearance" active={section == "appearance"}>Appearance</SidebarItem>
-              <SidebarItem href="/admin/navigation" active={section == "navigation"}>Navigation</SidebarItem>
-              <SidebarItem href="/admin/language" active={section == "language"}>Language</SidebarItem>
-              <SidebarItem href="/">View public site</SidebarItem>
+              <SidebarItem href="/admin/settings" active={section == "settings"}>
+                <FoundryIcon icon="admin-settings" />
+                <span>Settings</span>
+              </SidebarItem>
+              <SidebarItem href="/admin/appearance" active={section == "appearance"}>
+                <FoundryIcon icon="admin-appearance" />
+                <span>Appearance</span>
+              </SidebarItem>
+              <SidebarItem href="/admin/navigation" active={section == "navigation"}>
+                <FoundryIcon icon="admin-navigation" />
+                <span>Navigation</span>
+              </SidebarItem>
+              <SidebarItem href="/admin/language" active={section == "language"}>
+                <FoundryIcon icon="admin-language" />
+                <span>Language</span>
+              </SidebarItem>
+              <SidebarItem href="/">
+                <FoundryIcon icon="admin-site" />
+                <span>View public site</span>
+              </SidebarItem>
             </SidebarSection>
           </If>
           <SidebarSection title="Account">
             <If when={showAdmin}>
-              <SidebarItem href="/admin/users" active={section == "users"}>Users</SidebarItem>
+              <SidebarItem href="/admin/users" active={section == "users"}>
+                <FoundryIcon icon="admin-users" />
+                <span>Users</span>
+              </SidebarItem>
             </If>
-            <SidebarItem href="/admin/profile" active={section == "profile"}>Profile</SidebarItem>
+            <SidebarItem href="/admin/profile" active={section == "profile"}>
+              <FoundryIcon icon="admin-profile" />
+              <span>Profile</span>
+            </SidebarItem>
             <If when={!showAdmin}>
-              <SidebarItem href="/">View public site</SidebarItem>
+              <SidebarItem href="/">
+                <FoundryIcon icon="admin-site" />
+                <span>View public site</span>
+              </SidebarItem>
               <form method="post" action={action SignOut}>
                 <button type="submit" class="ax-button" data-variant="secondary">Sign out</button>
               </form>
