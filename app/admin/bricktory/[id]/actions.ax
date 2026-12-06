@@ -1,0 +1,10 @@
+action SaveBricktoryDraft(id: String, document: String) {
+  data enabled = Native.call("legura.bricktory.enabled", null)
+  require enabled else notFound()
+  data user = loadContentManager()
+  data page = loadSitePage(input.id)
+  data result = Native.call("legura.bricktory.save", { actor_id: user.id, page_id: page.id, document: input.document })
+  require result.valid else invalid({ document: "This draft is invalid or too large. Use supported blocks and shorten the text." })
+  require result.saved else forbidden()
+  return redirect("/admin/bricktory/" + page.id + "?saved=1")
+}

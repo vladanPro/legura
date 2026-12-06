@@ -6,8 +6,13 @@ editor. It is off by default. Set the server process environment variable
 Dashboard and in Pages. The route requires the existing content-management
 permission; when disabled, an authorized visitor cannot open the workspace.
 
-The workspace can add, edit, reorder and remove Heading and Text blocks in a
-live preview. It requires JavaScript and keeps its state in memory: leaving or
-reloading clears the preview. It does not change Pages, Posts, or public
-rendering. The next slice is persistent drafts attached to existing Pages;
-the public renderer must remain independent of the editing workspace.
+The top-level workspace is a sandbox: reloading clears it. To persist a draft,
+open **Edit with Bricktory** next to an existing page in Pages. The editor needs
+JavaScript. It saves a private versioned block document, separate from the page
+body, with a maximum of 20 Heading/Text blocks and 12 KB per document.
+
+Saving does not publish or change the page. Unsaved changes are lost on reload,
+and the last accepted save wins. Trashed pages cannot be edited; restoring a
+page restores access to its draft. Permanent page deletion removes the draft.
+Migration 025 rejects rollback while draft rows exist. Disabling the workspace
+hides editing but does not remove any saved drafts.

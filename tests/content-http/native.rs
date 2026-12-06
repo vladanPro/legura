@@ -2,6 +2,12 @@ use axonyx_runtime::native::{AxNativeError, AxNativeRegistry};
 use legura::content_preparation::{prepare_content_form, ContentFormInput};
 
 pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
+    legura::bricktory::register(
+        registry,
+        &axonyx_runtime::backend::AxEnv::new(),
+        std::path::Path::new("."),
+        false,
+    )?;
     legura::authorization::register(registry)?;
     legura::media_config::register_availability(
         registry,

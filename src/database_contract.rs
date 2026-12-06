@@ -125,6 +125,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261205010000_024_site_icon_media/up.sql"),
         include_str!("../db/migrations/20261205010000_024_site_icon_media/down.sql"),
     ),
+    (
+        "20261206000000_025",
+        include_str!("../db/migrations/20261206000000_025_bricktory_drafts/up.sql"),
+        include_str!("../db/migrations/20261206000000_025_bricktory_drafts/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -166,6 +171,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261203000000_022" => "site_starter",
                 "20261205000000_023" => "homepage",
                 "20261205010000_024" => "site_icon_media",
+                "20261206000000_025" => "bricktory_drafts",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -318,15 +324,29 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
     if count >= 24 {
         connection.prepare("SELECT site_icon_media_id FROM legura_general_settings LIMIT 0")?;
     }
+    if count >= 25 {
+        connection.prepare("SELECT page_id, document FROM legura_bricktory_drafts LIMIT 0")?;
+    }
     Ok(count)
 }
 
 pub fn validate(connection: &Connection) -> Result<()> {
-    if validate_structure(connection)? >= 3 {
+    let count = validate_structure(connection)?;
+    if count >= 3 {
         ensure!(
             crate::content_audit::audit(connection)?.invalid == 0,
             "Stored post content is invalid; backup verification refused"
         );
+    }
+    if count >= 25 {
+        let mut statement = connection.prepare("SELECT document FROM legura_bricktory_drafts")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        for document in rows {
+            ensure!(
+                crate::bricktory::canonical_document(&document?).is_some(),
+                "Invalid Bricktory draft; backup verification refused"
+            );
+        }
     }
     Ok(())
 }

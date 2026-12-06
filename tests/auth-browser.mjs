@@ -280,6 +280,33 @@ try {
     await page.getByRole("link", { name: "Back to Pages" }).click();
     await page.waitForURL(baseUrl + "/admin/pages");
     await bricktory.waitFor();
+    if (mode === "javascript") {
+      await page.getByRole("link", { name: "New page", exact: true }).click();
+      await page.getByLabel("Title", { exact: true }).fill("Bricktory proof");
+      await page.getByLabel("Content", { exact: true }).fill("Original public body");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-proof");
+      await submitSuccess("Save draft");
+      await page.waitForURL(baseUrl + "/admin/pages");
+      await page.getByRole("link", { name: "Bricktory proof", exact: true }).click();
+      await page.getByLabel("Status", { exact: true }).selectOption("published");
+      await submitSuccess("Save changes");
+      await page.goto(baseUrl + "/admin/pages");
+      await page.getByRole("link", { name: "Edit with Bricktory: Bricktory proof", exact: true }).click();
+      await page.getByText("+ Add block", { exact: true }).click();
+      await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await page.getByRole("textbox", { name: "Heading 1" }).fill("Private <draft>");
+      await submitSuccess("Save draft");
+      await page.waitForURL((location) => location.searchParams.has("saved"));
+      await page.reload();
+      assert.equal(await page.getByRole("textbox", { name: "Heading 1" }).inputValue(), "Private <draft>");
+      const anonymousDraft = await fetch(page.url(), { redirect: "manual" });
+      assert.equal(anonymousDraft.status, 403);
+      const publicPage = await fetch(baseUrl + "/pages/bricktory-proof");
+      assert.equal(publicPage.status, 200);
+      const publicHtml = await publicPage.text();
+      assert.ok(publicHtml.includes("Original public body"));
+      assert.ok(!publicHtml.includes("Private &lt;draft&gt;") && !publicHtml.includes("Private <draft>"));
+    }
     await adminNav.getByRole("link", { name: "Overview" }).click();
     await page.waitForURL(baseUrl + "/admin");
   } else {
