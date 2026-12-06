@@ -244,6 +244,8 @@ try {
   await page.reload();
   await page.locator("p").filter({ hasText: email }).waitFor();
   const adminNav = page.getByRole('navigation', { name: 'Administration', exact: true });
+  assert.equal(await adminNav.locator('svg.ax-icon--admin[aria-hidden="true"]').count(), 12);
+  await adminNav.getByRole("link", { name: "Manage posts", exact: true }).waitFor();
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
   const sidebarBrand = page.locator('.legura-sidebar-brand');
   assert.equal(await sidebarBrand.getAttribute('href'), '/');
