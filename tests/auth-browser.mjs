@@ -259,6 +259,17 @@ try {
   await page.getByLabel("Setup token", { exact: true }).fill(setupToken);
   await submitSuccess("Create installation");
   await page.waitForURL(`${baseUrl}/admin`);
+  const blankSite = await context.newPage();
+  try {
+    await blankSite.goto(baseUrl + "/");
+    const navigation = blankSite.getByRole("navigation", { name: "Public navigation", exact: true });
+    const homeLink = navigation.getByRole("link", { name: "Home", exact: true });
+    assert.equal(await homeLink.getAttribute("href"), "/");
+    assert.equal(await navigation.getByRole("link").count(), 1);
+    assert.equal(await blankSite.getByRole("navigation", { name: "Footer navigation", exact: true }).count(), 0);
+  } finally {
+    await blankSite.close();
+  }
   await page.locator("p").filter({ hasText: email }).waitFor();
   await page.reload();
   await page.locator("p").filter({ hasText: email }).waitFor();
