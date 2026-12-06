@@ -1,0 +1,42 @@
+.legura-bricktory:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.legura-bricktory__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block-start: .5rem;
+}
+
+.legura-bricktory__blocks {
+  padding-inline-start: 1.35rem;
+}
+
+.legura-bricktory__blocks li + li {
+  margin-block-start: 1rem;
+}
+
+.legura-bricktory__blocks label {
+  display: block;
+  font-weight: 600;
+}
+
+.legura-bricktory__blocks :is(input, textarea) {
+  width: 100%;
+}
+
+.legura-bricktory__preview {
+  min-block-size: 12rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 48rem) {
+  .legura-bricktory:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
