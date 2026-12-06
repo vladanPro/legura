@@ -1,0 +1,35 @@
+import { Card } from "@axonyx/ui/foundry/Card"
+
+component BricktoryEditor() {
+  return ASX {
+    <div class="legura-bricktory" data-bricktory="editor" hidden>
+      <Card title="Blocks">
+        <details data-bricktory="picker">
+          <summary class="ax-button" data-variant="secondary">+ Add block</summary>
+          <div class="legura-bricktory__options" aria-label="Block types">
+            <button
+              type="button"
+              class="ax-button"
+              data-variant="secondary"
+              data-bricktory-add="heading"
+            >Heading</button>
+            <button
+              type="button"
+              class="ax-button"
+              data-variant="secondary"
+              data-bricktory-add="text"
+            >Text</button>
+          </div>
+        </details>
+        <ol class="legura-bricktory__blocks" aria-label="Page blocks" data-bricktory="blocks"></ol>
+        <p role="status" data-bricktory="status"></p>
+        <Slot />
+      </Card>
+      <Card title="Preview">
+        <div class="legura-bricktory__preview" data-bricktory="preview">
+          <p>Add a heading or text block to start.</p>
+        </div>
+      </Card>
+    </div>
+  }
+}

@@ -424,6 +424,7 @@ CUSTOMIZE_MIGRATIONS = [
     ("20261205000000_023", "homepage"),
     ("20261205010000_024", "site_icon_media"),
 ]
+BRICKTORY_MIGRATION = ("20261206000000_025", "bricktory_drafts")
 
 
 def verify_customize_upgrade(candidate, database, image_id, image_url, image, port):
@@ -532,9 +533,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261203000000_022", "site_starter"),
             *CUSTOMIZE_MIGRATIONS,
+            BRICKTORY_MIGRATION,
         ], "Starter upgrade must apply the expected public-site migrations"
     if customize_upgrade:
-        assert [entry[:2] for entry in current_history[len(prior_history):]] == CUSTOMIZE_MIGRATIONS, "Unexpected Customize migration history"
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == [*CUSTOMIZE_MIGRATIONS, BRICKTORY_MIGRATION], "Unexpected Customize migration history"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"

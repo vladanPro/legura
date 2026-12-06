@@ -3,6 +3,7 @@ const types = new Map([
   ["text", { label: "Text", tag: "p", limit: 2000 }],
 ]);
 const maxBlocks = 20;
+const maxBytes = 12_000;
 
 const editor = document.querySelector('[data-bricktory="editor"]');
 if (editor) mount(editor);
@@ -14,8 +15,22 @@ function mount(root) {
   const status = root.querySelector('[data-bricktory="status"]');
   const empty = preview.firstElementChild;
   const addButtons = [...picker.querySelectorAll("[data-bricktory-add]")];
+  const form = root.querySelector('[data-bricktory="save"]');
+  const documentField = form?.elements.namedItem("document");
+  const save = form?.querySelector('button[type="submit"]');
+  const limit = form?.querySelector('[data-bricktory="limit"]');
   const blocks = [];
   let nextId = 0;
+
+  function syncDocument() {
+    if (!documentField) return;
+    documentField.value = JSON.stringify({
+      version: 1,
+      blocks: blocks.map(({ kind, input }) => ({ kind, text: input.value })),
+    });
+    save.disabled = new TextEncoder().encode(documentField.value).length > maxBytes;
+    limit.hidden = !save.disabled;
+  }
 
   function syncOrder() {
     empty.hidden = blocks.length > 0;
@@ -25,6 +40,7 @@ function mount(root) {
       up.disabled = index === 0;
       down.disabled = index === blocks.length - 1;
     });
+    syncDocument();
   }
 
   function move(block, delta) {
@@ -46,7 +62,7 @@ function mount(root) {
     status.textContent = `Block moved to position ${to + 1}.`;
   }
 
-  function add(kind) {
+  function add(kind, value = "", focus = true) {
     const type = types.get(kind);
     if (!type || blocks.length >= maxBlocks) return;
     const row = document.createElement("li");
@@ -57,9 +73,10 @@ function mount(root) {
     input.id = `bricktory-block-${++nextId}`;
     input.className = kind === "heading" ? "ax-input" : "ax-textarea";
     input.maxLength = type.limit;
+    input.value = value;
     field.htmlFor = input.id;
     actions.className = "legura-bricktory__options";
-    const block = { row, field, input, output, label: type.label };
+    const block = { kind, row, field, input, output, label: type.label };
     const button = (label, handler) => {
       const control = document.createElement("button");
       control.type = "button";
@@ -82,6 +99,7 @@ function mount(root) {
     });
     function update() {
       output.textContent = input.value.trim() || type.label;
+      syncDocument();
     }
     input.addEventListener("input", update);
     update();
@@ -90,14 +108,38 @@ function mount(root) {
     blocks.push(block);
     list.append(row);
     preview.append(output);
-    picker.open = false;
     syncOrder();
-    input.focus();
-    status.textContent = `${type.label} block added.`;
+    if (focus) {
+      picker.open = false;
+      input.focus();
+      status.textContent = `${type.label} block added.`;
+    }
   }
 
   for (const button of addButtons) {
     button.addEventListener("click", () => add(button.dataset.bricktoryAdd));
+  }
+  if (documentField?.value) {
+    try {
+      const draft = JSON.parse(documentField.value);
+      if (draft.version !== 1 || !Array.isArray(draft.blocks) || draft.blocks.length > maxBlocks ||
+          !draft.blocks.every(({ kind, text }) => types.has(kind) && typeof text === "string" && text.length <= types.get(kind).limit)) {
+        throw new Error("Invalid block document");
+      }
+      for (const { kind, text } of draft.blocks) add(kind, text, false);
+    } catch {
+      status.textContent = "This draft could not be loaded. Saving is disabled.";
+      picker.hidden = true;
+      root.hidden = false;
+      return;
+    }
+  }
+  syncDocument();
+  if (form) {
+    form.addEventListener("submit", (event) => {
+      syncDocument();
+      if (save.disabled) event.preventDefault();
+    });
   }
   root.hidden = false;
 }

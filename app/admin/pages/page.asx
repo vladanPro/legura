@@ -58,6 +58,9 @@ page AdminPages() {
             <If when={!listing.trash}>
               <a href={"/admin/pages/" + entry.id + "/edit"}>{entry.title}</a>
               <Badge>{entry.status}</Badge>
+              <If when={showBricktory}>
+                <a href={"/admin/bricktory/" + entry.id}>{"Edit with Bricktory: " + entry.title}</a>
+              </If>
             </If>
             <If when={listing.trash}>
               <strong>{entry.title}</strong>

@@ -1,0 +1,19 @@
+export type BricktoryDraft {
+  id: String
+  title: String
+  document: String
+}
+
+export query loadBricktoryDraft(id: String) -> BricktoryDraft {
+  data enabled = Native.call("legura.bricktory.enabled", null)
+  require enabled else notFound()
+  require Auth.subject else forbidden()
+  data user = db.legura_users.where({ id: Auth.subject }).first()
+  require user else forbidden()
+  data allowed = Native.call("legura.auth.allows", { role: user["role"], capability: "manage_content" })
+  require allowed else forbidden()
+  data rows = db.query("SELECT page.id, page.title, COALESCE(draft.document, '') AS document FROM legura_pages page LEFT JOIN legura_bricktory_drafts draft ON draft.page_id = page.id WHERE page.id = ? AND page.trashed = 0", input.id)
+  data page = rows[0]
+  require page else notFound()
+  return page
+}

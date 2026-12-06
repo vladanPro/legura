@@ -1,0 +1,42 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { BricktoryEditor } from "@/components/BricktoryEditor"
+
+page EditBricktoryDraft() {
+  data draft: BricktoryDraft = loadBricktoryDraft(params.id)
+  data showAdmin: Bool = loadContentAdminControls()
+  return ASX {
+    <Head>
+      <Link rel="stylesheet" href="/bricktory/editor.css" />
+      <Script src="/bricktory/editor.js" type="module" />
+    </Head>
+    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={true}>
+      <AdminPageHeader
+        title={draft.title}
+        description="Bricktory draft. Saving does not change the public page."
+      >
+        <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
+      </AdminPageHeader>
+      <If when={query.saved == "1"}>
+        <p role="status">Draft saved.</p>
+      </If>
+      <noscript>
+        <p>Turn on JavaScript to edit Bricktory blocks. The regular Pages editor remains available.</p>
+      </noscript>
+      <BricktoryEditor>
+        <form
+          method="post"
+          action={action SaveBricktoryDraft}
+          data-bricktory="save"
+          data-ax-retain-fields="document"
+        >
+          <input type="hidden" name="id" value={draft.id} />
+          <input type="hidden" name="document" value={draft.document} />
+          <p class="ax-field__error" data-ax-field-error="document" aria-live="polite"></p>
+          <p data-bricktory="limit" role="status" hidden>This draft is too large. Shorten the text to enable saving.</p>
+          <button class="ax-button" type="submit" data-variant="primary" disabled>Save draft</button>
+        </form>
+      </BricktoryEditor>
+    </AdminFrame>
+  }
+}
