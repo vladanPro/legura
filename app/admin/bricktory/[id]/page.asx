@@ -10,7 +10,7 @@ page EditBricktoryDraft() {
       <Link rel="stylesheet" href="/bricktory/editor.css" />
       <Script src="/bricktory/editor.js" type="module" />
     </Head>
-    <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={true}>
+    <AdminFrame section="bricktory" showAdmin={showAdmin}>
       <AdminPageHeader
         title={draft.title}
         description="Bricktory draft. Saving does not change the public page."
