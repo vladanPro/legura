@@ -76,13 +76,21 @@ async function submitValidation(button, field, expected) {
 }
 
 async function submitSuccess(button) {
-  const responsePromise = page.waitForResponse((response) =>
-    response.url().includes("/__axonyx/action?") && response.request().method() === "POST"
-  );
   await page.getByRole("button", { name: button, exact: true }).focus();
-  await page.keyboard.press("Enter");
-  const response = await responsePromise;
-  assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
+  const mainFrame = page.mainFrame();
+  // A redirect can reload the same URL, so matching the current URL is not enough.
+  const redirect = page.waitForEvent("framenavigated", { predicate: (frame) => frame === mainFrame });
+  const action = page.waitForResponse((response) =>
+    response.url().includes("/__axonyx/action?") && response.request().method() === "POST"
+  ).then((response) => {
+    assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
+  });
+  try {
+    await Promise.all([action, redirect, page.keyboard.press("Enter")]);
+    await page.waitForLoadState("domcontentloaded");
+  } catch (cause) {
+    throw new Error(`Could not complete "${button}" at ${page.url()}`, { cause });
+  }
 }
 
 async function focusAppearance(field) {
@@ -319,10 +327,13 @@ try {
       await page.getByLabel("URL slug", { exact: true }).fill("bricktory-proof");
       await submitSuccess("Save draft");
       await page.waitForURL(baseUrl + "/admin/pages");
-      await page.getByRole("link", { name: "Bricktory proof", exact: true }).click();
+      const editPage = page.getByRole("link", { name: "Bricktory proof", exact: true });
+      const editPath = await editPage.getAttribute("href");
+      assert.match(editPath, /^\/admin\/pages\/[^/]+\/edit$/);
+      await editPage.click();
+      await page.waitForURL(baseUrl + editPath);
       await bricktory.waitFor();
       const editWithBricktory = page.getByRole("link", { name: "Edit with Bricktory", exact: true });
-      const editPath = new URL(page.url()).pathname;
       assert.equal(await editWithBricktory.getAttribute("href"), editPath.replace(/^\/admin\/pages\/(.+)\/edit$/, "/admin/bricktory/$1"));
       await assertBorderOnlyFocus(page.getByLabel("Status", { exact: true }));
       await page.getByLabel("Status", { exact: true }).selectOption("published");
@@ -608,7 +619,7 @@ try {
   console.log(`Legura browser auth passed (${mode}): keyboard setup, login HTTP checks, linked validation, skip navigation, 320/390px forms, private session, reload and logout.`);
   console.log(`QA screenshots: ${results}`);
 } catch (error) {
-  console.error({ mode, path: new URL(page.url()).pathname, headings: await page.locator("h1").allTextContents(), responses, errors });
+  console.error({ mode, path: page.url(), responses: responses.slice(-20), errors });
   throw error;
 } finally {
   await context.close();
