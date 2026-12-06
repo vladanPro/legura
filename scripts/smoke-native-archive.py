@@ -249,7 +249,7 @@ def public_menu_links(client, label, route="/"):
     return re.findall(rb'href="([^" ]+)"', nav[1]) if nav else []
 
 
-def verify_navigation(admin):
+def verify_navigation(admin, blank_home=False):
     guest = Client()
     route = "/admin/navigation"
     header = b"Public navigation"
@@ -258,7 +258,8 @@ def verify_navigation(admin):
     docs = b"/pages/read-me"
     guest.request(route, 403)
     guest.action(route, "CreateMenu", 403, fields={"name": "Unauthorized"})
-    assert not public_menu(guest, header) and not public_menu(guest, footer)
+    assert public_menu_links(guest, header) == ([b"/"] if blank_home else [])
+    assert not public_menu(guest, footer)
 
     def create_menu(name):
         _, headers = admin.action(route, "CreateMenu", fields={"name": name})
@@ -268,10 +269,10 @@ def verify_navigation(admin):
         assert match, name
         return match[1].decode()
 
-    header_id = create_menu("Main menu")
+    header_id = create_menu("Custom header")
     footer_id = create_menu("Help menu")
     assert header_id != footer_id
-    admin.action(route, "CreateMenu", 422, fields={"name": " main menu "})
+    admin.action(route, "CreateMenu", 422, fields={"name": " custom header "})
     for location, menu_id in (("header", header_id), ("footer", footer_id)):
         admin.action(route, "AssignMenu", fields={"location": location, "menu_id": menu_id})
     assert not public_menu(guest, header) and not public_menu(guest, footer)
@@ -457,7 +458,7 @@ def smoke(archive, root):
         Client().request("/posts/hello-world", 404)
         assert b"Hello world!" not in Client().request("/", 200)[0]
         verify_pages(client)
-        verify_navigation(client)
+        verify_navigation(client, blank_home=True)
         client.action("/admin/posts/new", "CreatePost", fields={
             "title": "Clean Linux proof", "slug": "clean-linux",
             "body": "Native package proof", "status": "published",
