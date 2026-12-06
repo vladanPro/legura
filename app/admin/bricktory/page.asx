@@ -6,15 +6,49 @@ page BricktoryWorkspace() {
   data admitted: Bool = loadBricktoryWorkspace()
   data showAdmin: Bool = loadContentAdminControls()
   return ASX {
+    <Head>
+      <Link rel="stylesheet" href="/bricktory/editor.css" />
+      <Script src="/bricktory/editor.js" type="module" />
+    </Head>
     <AdminFrame section="bricktory" showAdmin={showAdmin} showBricktory={admitted}>
       <AdminPageHeader
         title="Bricktory"
-        description="Build standalone pages with Foundry blocks."
-      />
-      <Card title="Workspace preview">
-        <p>Block editing is not available yet. Existing pages still use the regular page editor.</p>
+        description="Arrange Foundry blocks and see the result before building a page."
+      >
         <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
-      </Card>
+      </AdminPageHeader>
+      <p>This is a workspace preview. Blocks are not saved or published.</p>
+      <noscript>
+        <p>Turn on JavaScript to try the workspace preview. The regular Pages editor still works without it.</p>
+      </noscript>
+      <div class="legura-bricktory" data-bricktory="editor" hidden>
+        <Card title="Blocks">
+          <details data-bricktory="picker">
+            <summary class="ax-button" data-variant="secondary">+ Add block</summary>
+            <div class="legura-bricktory__options" aria-label="Block types">
+              <button
+                type="button"
+                class="ax-button"
+                data-variant="secondary"
+                data-bricktory-add="heading"
+              >Heading</button>
+              <button
+                type="button"
+                class="ax-button"
+                data-variant="secondary"
+                data-bricktory-add="text"
+              >Text</button>
+            </div>
+          </details>
+          <ol class="legura-bricktory__blocks" aria-label="Page blocks" data-bricktory="blocks"></ol>
+          <p role="status" data-bricktory="status"></p>
+        </Card>
+        <Card title="Preview">
+          <div class="legura-bricktory__preview" data-bricktory="preview">
+            <p>Add a heading or text block to start.</p>
+          </div>
+        </Card>
+      </div>
     </AdminFrame>
   }
 }

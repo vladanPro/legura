@@ -257,6 +257,26 @@ try {
     await bricktory.click();
     await page.getByRole("heading", { name: "Bricktory", level: 1 }).waitFor();
     assert.equal(await bricktory.getAttribute("aria-current"), "true");
+    if (mode === "javascript") {
+      const add = page.getByText("+ Add block", { exact: true });
+      const preview = page.locator('[data-bricktory="preview"]');
+      const blocks = page.getByRole("list", { name: "Page blocks" });
+      await add.click();
+      await page.getByRole("button", { name: "Heading", exact: true }).click();
+      await page.getByRole("textbox", { name: "Heading 1" }).fill("About Legura");
+      await add.click();
+      await page.getByRole("button", { name: "Text", exact: true }).click();
+      await page.getByRole("textbox", { name: "Text 2" }).fill("<strong>Plain text</strong>");
+      assert.equal(await preview.locator("strong").count(), 0);
+      await blocks.getByRole("listitem").nth(1).getByRole("button", { name: "Move up" }).click();
+      assert.deepEqual(await preview.locator("h3, p:not([hidden])").allTextContents(),
+        ["<strong>Plain text</strong>", "About Legura"]);
+      await blocks.getByRole("listitem").first().getByRole("button", { name: "Remove" }).click();
+      assert.deepEqual(await preview.locator("h3, p:not([hidden])").allTextContents(), ["About Legura"]);
+      await page.reload();
+      await preview.getByText("Add a heading or text block to start.").waitFor();
+      assert.equal(await blocks.getByRole("listitem").count(), 0);
+    }
     await page.getByRole("link", { name: "Back to Pages" }).click();
     await page.waitForURL(baseUrl + "/admin/pages");
     await bricktory.waitFor();
