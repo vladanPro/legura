@@ -85,20 +85,25 @@ async function submitSuccess(button) {
   assert.ok([200, 303].includes(response.status()), `Successful ${button} returned HTTP ${response.status()}`);
 }
 
-async function assertBorderOnlyFocus(field) {
-  const read = node => {
+async function focusAppearance(field) {
+  return field.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
     const css = getComputedStyle(node);
     return { border: css.borderColor, width: css.borderWidth, shadow: css.boxShadow, outline: css.outlineStyle };
-  };
-  const settle = node => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
-  await field.evaluate(node => node.blur());
-  await field.evaluate(settle);
-  const before = await field.evaluate(read);
-  await field.focus();
-  await field.evaluate(settle);
-  const after = await field.evaluate(read);
-  assert.notEqual(after.border, before.border);
+  });
+}
+
+function assertOnlyBorderChanged(before, after) {
+  assert.notEqual(after.border, before.border, "Focus must change the existing border color");
+  assert.ok(Number.parseFloat(after.width) > 0, "Focus border must be visible");
   assert.deepEqual(after, { ...before, border: after.border, outline: "none" });
+}
+
+async function assertBorderOnlyFocus(field) {
+  await field.evaluate(node => node.blur());
+  const before = await focusAppearance(field);
+  await field.focus();
+  assertOnlyBorderChanged(before, await focusAppearance(field));
 }
 
 async function checkForm(heading, fields) {
@@ -142,13 +147,11 @@ async function checkKeyboardOrder(fields, button) {
     await page.keyboard.press("Tab");
     assert.equal(await page.locator(`#${field}`).evaluate((node) => node === document.activeElement), true, `Tab did not reach ${field}`);
   }
-  await page.keyboard.press("Tab");
   const submit = page.getByRole("button", { name: button, exact: true });
+  const before = await focusAppearance(submit);
+  await page.keyboard.press("Tab");
   assert.equal(await submit.evaluate((node) => node === document.activeElement), true);
-  assert.ok(await submit.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
-  }), "Keyboard submit focus is not visible");
+  assertOnlyBorderChanged(before, await focusAppearance(submit));
 }
 
 async function captureMobile(name) {
