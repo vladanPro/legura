@@ -8,8 +8,9 @@ import { Input } from "@axonyx/ui/foundry/Input"
 page AdminPages() {
   data listing: SitePageListing = loadSitePages(query.page ?? "1", query.status ?? "", query.q ?? "")
   data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <AdminPageHeader
         title="Pages"
         description="Create standalone pages such as About or Contact, separate from your blog."
