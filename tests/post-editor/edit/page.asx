@@ -3,13 +3,14 @@ import { AdminFrame } from "@/components/AdminFrame"
 import { PostFields } from "@/components/PostFields"
 
 page EditPost() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data post: PostForEditor = loadPostForEditor(params.id)
   return ASX {
     <Head>
       <Link rel="stylesheet" href="/content-editor/editor.css" />
       <Script src="/content-editor/host.js" type="module" />
     </Head>
-    <AdminFrame section="posts">
+    <AdminFrame section="posts" showBricktory={showBricktory}>
       <Card title="Edit post">
         <form method="post" action={action UpdatePost} data-content-editor-form="true" data-ax-retain-fields="title,slug,status,body,content_document" class="legura-form">
           <input type="hidden" name="id" value={post.id} />

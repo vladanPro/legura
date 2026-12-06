@@ -392,13 +392,20 @@ async function checkPostListing() {
   if (mode === 'javascript') {
     const refreshed = await page.evaluate(async () => {
       const response = await fetch('/__axonyx/data?path=' + encodeURIComponent('/admin/posts?status=published&page=1&q=Listing%2011') + '&name=listing');
-      return { status: response.status, payload: await response.json() };
+      return {
+        status: response.status,
+        contentType: response.headers.get('content-type'),
+        body: await response.text(),
+      };
     });
-    assert.equal(refreshed.status, 200);
-    assert.equal(refreshed.payload.value.posts.length, 1);
-    assert.equal(refreshed.payload.value.status, 'published');
-    assert.equal(refreshed.payload.value.search, 'Listing 11');
-    assert.ok(refreshed.payload.html.includes('Listing 11'));
+    assert.equal(refreshed.status, 200, `Posts refresh returned HTTP ${refreshed.status}: ${refreshed.body.slice(0, 160)}`);
+    assert.match(refreshed.contentType, /^application\/ax-data\+json\b/);
+    const { value, html } = JSON.parse(refreshed.body);
+    assert.equal(value.posts.length, 1);
+    assert.equal(value.status, 'published');
+    assert.equal(value.search, 'Listing 11');
+    assert.ok(html.includes('Listing 11'));
+    assert.equal(html.includes('href="/admin/bricktory"'), process.env.LEGURA_BRICKTORY === '1');
   }
   await navigate(page, '/admin/posts?q=Listing&status=all');
   await checkAdminFrame();

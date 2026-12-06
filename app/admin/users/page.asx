@@ -18,9 +18,10 @@ import { TableRow } from "@axonyx/ui/foundry/TableRow"
 import { TextLink } from "@axonyx/ui/foundry/TextLink"
 
 page Users() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data listing: UserListing = loadUsers(query.role ?? "all", query.page ?? "1", query.q ?? "", query.status ?? "all")
   return ASX {
-    <AdminFrame section="users">
+    <AdminFrame section="users" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Users"
         description="Manage the accounts and roles in this installation."

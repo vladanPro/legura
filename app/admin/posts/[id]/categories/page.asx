@@ -13,9 +13,10 @@ import { TableHeaderCell } from "@axonyx/ui/foundry/TableHeaderCell"
 import { TableRow } from "@axonyx/ui/foundry/TableRow"
 
 page PostCategories() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data selection: PostCategorySelection = loadPostCategorySelection(params.id, query.page ?? "1", query.q ?? "")
   return ASX {
-    <AdminFrame section="posts" showAdmin={selection.show_admin}>
+    <AdminFrame section="posts" showAdmin={selection.show_admin} showBricktory={showBricktory}>
       <AdminPageHeader title="Post categories" description={selection.title} />
       <Card>
         <p>{selection.assigned_total + " categories assigned to this post."}</p>

@@ -6,9 +6,11 @@ import { Field } from "@axonyx/ui/foundry/Field"
 import { FieldLabel } from "@axonyx/ui/foundry/FieldLabel"
 
 page Profile() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data account: OwnProfile = loadOwnProfile()
   return ASX {
     <AdminFrame
+      showBricktory={showBricktory}
       section="profile"
       showAdmin={account.role == "admin"}
       showContent={account.role == "admin" || account.role == "editor"}

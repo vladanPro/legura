@@ -5,10 +5,11 @@ import { Badge } from "@axonyx/ui/foundry/Badge"
 import { Card } from "@axonyx/ui/foundry/Card"
 
 page Navigation() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data settings: NavigationSettings = loadNavigationSettings(query.menu ?? "", query.search ?? "")
   data locale: PublicLocale = loadPublicLocale("")
   return ASX {
-    <AdminFrame section="navigation">
+    <AdminFrame section="navigation" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Navigation"
         description="Choose which links visitors see. Publishing a page does not add it to a menu."

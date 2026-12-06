@@ -6,10 +6,11 @@ import { Button } from "@axonyx/ui/foundry/Button"
 import { Input } from "@axonyx/ui/foundry/Input"
 
 page PostImagePicker() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data post: PostImageTarget = loadPostImageTarget(params.id)
   data listing: AdminMediaPage = loadMediaLibrary(query.page ?? "1")
   return ASX {
-    <AdminFrame section="posts">
+    <AdminFrame section="posts" showBricktory={showBricktory}>
       <AdminPageHeader title="Featured image" description={post.title}>
         <a href={"/admin/posts/" + post.id + "/edit"}>Back to post</a>
       </AdminPageHeader>

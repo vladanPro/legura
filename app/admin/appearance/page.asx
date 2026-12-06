@@ -6,10 +6,11 @@ import { PublicThemeCardHeader } from "@/components/PublicThemeCardHeader"
 import { PublicThemePreview } from "@/components/PublicThemePreview"
 
 page Appearance() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data appearance: PublicAppearance = loadPublicAppearance()
   data administrator: Administrator = loadAdministrator()
   return ASX {
-    <AdminFrame section="appearance">
+    <AdminFrame section="appearance" showBricktory={showBricktory}>
       <AdminPageHeader
         title="Public themes"
         description="Choose the look and layout visitors see. Your administration stays unchanged."
