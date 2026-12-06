@@ -15,6 +15,7 @@ page BricktoryWorkspace() {
         title="Bricktory"
         description="Arrange Foundry blocks and see the result before building a page."
       >
+        <a class="ax-button" data-variant="primary" href="/admin/pages/new?editor=bricktory">New page with Bricktory</a>
         <a class="ax-button" data-variant="secondary" href="/admin/pages">Back to Pages</a>
       </AdminPageHeader>
       <p>This is a workspace preview. Blocks are not saved or published.</p>

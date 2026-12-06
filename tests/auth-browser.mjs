@@ -306,6 +306,22 @@ try {
       const publicHtml = await publicPage.text();
       assert.ok(publicHtml.includes("Original public body"));
       assert.ok(!publicHtml.includes("Private &lt;draft&gt;") && !publicHtml.includes("Private <draft>"));
+      await bricktory.click();
+      await page.getByRole("link", { name: "New page with Bricktory", exact: true }).click();
+      await page.getByLabel("Title", { exact: true }).fill("New Bricktory page");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-proof");
+      await submitValidation("Create Bricktory draft", "slug", "This page URL is already in use.");
+      await page.getByLabel("URL slug", { exact: true }).fill("bricktory-fresh");
+      assert.equal(await page.getByLabel("Content", { exact: true }).count(), 0);
+      await submitSuccess("Create Bricktory draft");
+      await page.waitForURL((location) => /^\/admin\/bricktory\/[^/]+$/.test(location.pathname));
+      await page.getByRole("heading", { name: "New Bricktory page", level: 1 }).waitFor();
+      await page.getByText("+ Add block", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("list", { name: "Page blocks" }).getByRole("listitem").count(), 0);
+      const unpublishedPage = await fetch(baseUrl + "/pages/bricktory-fresh");
+      assert.equal(unpublishedPage.status, 404);
+      await page.getByRole("link", { name: "Back to Pages" }).click();
+      await page.getByRole("link", { name: "Edit with Bricktory: New Bricktory page", exact: true }).waitFor();
     }
     await adminNav.getByRole("link", { name: "Overview" }).click();
     await page.waitForURL(baseUrl + "/admin");
