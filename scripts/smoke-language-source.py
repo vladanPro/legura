@@ -59,7 +59,7 @@ def exercise_preferences(binary, root, port):
             "password": fixture.PASSWORD, "setupToken": setup_token,
         })
         fixture.verify_pages(admin)
-        fixture.verify_navigation(admin)
+        fixture.verify_navigation(admin, blank_home=True)
         admin.action("/admin/posts/new", "CreatePost", fields={
             "title": "Clean Linux proof", "slug": "clean-linux",
             "body": "Language pilot proof", "status": "published",
