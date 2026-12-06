@@ -326,6 +326,24 @@ try {
       assert.equal(unpublishedPage.status, 404);
       await page.getByRole("link", { name: "Back to Pages" }).click();
       await page.getByRole("link", { name: "Edit with Bricktory: New Bricktory page", exact: true }).waitFor();
+      const table = page.getByRole("table", { name: "Site pages" });
+      const rows = table.locator("tbody tr");
+      assert.equal(await rows.count(), 2);
+      assert.notEqual(
+        await rows.nth(0).evaluate((row) => getComputedStyle(row).backgroundColor),
+        await rows.nth(1).evaluate((row) => getComputedStyle(row).backgroundColor),
+        "Even Pages rows should visibly differ from odd rows",
+      );
+      const draftRow = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /New Bricktory page/ }) });
+      assert.equal(await draftRow.getByRole("cell", { name: "draft", exact: true }).count(), 1);
+      await draftRow.getByRole("link", { name: "Edit page: New Bricktory page", exact: true }).click();
+      await submitSuccess("Move to Trash");
+      await page.waitForURL(baseUrl + "/admin/pages?status=trash");
+      const trashRow = page.getByRole("table", { name: "Page Trash" }).getByRole("row").filter({ hasText: "New Bricktory page" });
+      await trashRow.getByRole("link", { name: "Delete permanently", exact: true }).waitFor();
+      await submitSuccess("Restore as draft");
+      await page.waitForURL(baseUrl + "/admin/pages?status=trash");
+      await page.getByRole("heading", { name: "Trash is empty" }).waitFor();
     }
     await adminNav.getByRole("link", { name: "Overview" }).click();
     await page.waitForURL(baseUrl + "/admin");
