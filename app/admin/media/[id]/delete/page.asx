@@ -4,9 +4,10 @@ import { Card } from "@axonyx/ui/foundry/Card"
 import { Button } from "@axonyx/ui/foundry/Button"
 
 page DeleteMediaConfirmation() {
+  data showBricktory: Bool = loadBricktoryEnabled()
   data image: AdminMediaItem = loadDeletableMedia(params.id)
   return ASX {
-    <AdminFrame section="media">
+    <AdminFrame section="media" showBricktory={showBricktory}>
       <Card title="Delete image">
         <img
           class="legura-media-preview"

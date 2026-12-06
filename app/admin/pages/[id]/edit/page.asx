@@ -10,7 +10,7 @@ page EditSitePage() {
   data showAdmin: Bool = loadContentAdminControls()
   data showBricktory: Bool = loadBricktoryEnabled()
   return ASX {
-    <AdminFrame section="pages" showAdmin={showAdmin}>
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="Edit page">
         <p>{"Page URL: /pages/" + entry.slug}</p>
         <form
