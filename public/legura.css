@@ -31,7 +31,28 @@
 .legura-public-footer__credit a { color: inherit; text-underline-offset: 0.2em; }
 .legura-public-footer a:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: .14em; }
 .legura-home-post { margin-block-start: 2rem; border-block-start: 1px solid var(--ax-border, currentColor); padding-block-start: 1.5rem; }
-.legura-navigation-item { margin-block-start: 1.5rem; }
+.legura-navigation-workspace { display: grid; grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.legura-navigation-picker { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.legura-navigation-picker .legura-list-filter-field { flex: 1 1 14rem; max-width: 28rem; }
+.legura-navigation-create { max-width: 28rem; margin-block-start: 1rem; }
+.legura-navigation-current, .legura-navigation-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.legura-navigation-preview { border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); background: var(--ax-surface-2); padding: .85rem 1rem; margin-block: .85rem; }
+.legura-navigation-preview h3 { margin-block: 0 .5rem; font-size: .9rem; }
+.legura-navigation-preview p { margin: 0; }
+.legura-navigation-structure { list-style: none; display: grid; gap: .55rem; padding: 0; margin: 0; }
+.legura-navigation-item { border: 1px solid var(--ax-border); border-radius: var(--ax-radius-md); overflow: hidden; }
+.legura-navigation-item summary { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; padding: .65rem .8rem; background: var(--ax-surface-2); cursor: pointer; overflow-wrap: anywhere; }
+.legura-navigation-item summary strong { flex: 1 1 9rem; min-width: 0; }
+.legura-navigation-item summary::after { content: "+"; color: var(--ax-primary); font-weight: 750; }
+.legura-navigation-item[open] summary::after { content: "-"; }
+.legura-navigation-item summary:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: .14em; }
+.legura-navigation-position { min-width: 2ch; color: var(--ax-text-muted); font-variant-numeric: tabular-nums; }
+.legura-navigation-item-controls { display: grid; gap: .75rem; padding: .8rem; }
+.legura-navigation-locations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.legura-navigation-location { display: grid; gap: .6rem; align-content: start; min-width: 0; }
+@media (max-width: 62rem) {
+    .legura-navigation-workspace, .legura-navigation-locations { grid-template-columns: minmax(0, 1fr); }
+}
 .legura-language-switcher { gap: 0.75rem; font-size: 0.875rem; }
 .legura-theme-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
 .legura-theme-choices .ax-card { min-width: 0; grid-template-rows: auto auto 1fr minmax(2.75rem, auto); gap: 0.85rem; }
