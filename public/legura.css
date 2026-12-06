@@ -142,6 +142,12 @@
 .legura-post-pagination a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .legura-post-pagination .ax-button { min-height: 2.75rem; }
 .legura-posts-table { margin-top: 1.5rem; max-width: 100%; }
+.legura-pages-table { margin-block: 1.5rem 1rem; max-width: 100%; box-sizing: border-box; }
+.legura-pages-table .ax-table { min-width: 28rem; }
+.legura-pages-table tbody th { font-size: 1rem; font-weight: 400; letter-spacing: normal; text-transform: none; background: transparent; overflow-wrap: anywhere; width: 46%; }
+.legura-pages-table tbody tr:last-child th { border-bottom: 0; }
+.legura-pages-table p { margin: 0.4rem 0 0; }
+.legura-pages-table:focus-visible { outline: 3px solid var(--ax-primary); outline-offset: 3px; }
 .legura-users-table .ax-table { min-width: 24rem; }
 .legura-users-table tbody th { overflow-wrap: anywhere; text-transform: none; }
 .legura-posts-table .ax-table { min-width: 44rem; }
