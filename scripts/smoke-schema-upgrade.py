@@ -479,7 +479,7 @@ def verify_customize_upgrade(candidate, database, image_id, image_url, image, po
 
 
 def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False,
-             starter_upgrade=False, customize_upgrade=False):
+             starter_upgrade=False, customize_upgrade=False, bricktory_upgrade=False):
     if prior_package == candidate_package:
         raise ValueError("Use separate prior and candidate packages")
     prior = root / "prior"
@@ -497,13 +497,17 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.6"
     if starter_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.6"
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.8"
     if customize_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.7"
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.8"
+    if bricktory_upgrade:
+        assert json.loads((prior / "package.json").read_text())["version"] == "0.0.8"
+    if starter_upgrade or customize_upgrade or bricktory_upgrade:
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.9"
 
-    database, media, image_id, image_url = seed_prior(prior, port, blank_starter=customize_upgrade)
-    if starter_upgrade or customize_upgrade:
+    database, media, image_id, image_url = seed_prior(
+        prior, port, blank_starter=customize_upgrade or bricktory_upgrade,
+    )
+    if starter_upgrade or customize_upgrade or bricktory_upgrade:
         with fixture.server(prior, port):
             admin = login()
             fixture.verify_pages(admin)
@@ -541,6 +545,8 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         ], "Starter upgrade must apply the expected public-site migrations"
     if customize_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [*CUSTOMIZE_MIGRATIONS, *LATER_MIGRATIONS], "Unexpected Customize migration history"
+    if bricktory_upgrade:
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == LATER_MIGRATIONS, "Unexpected Bricktory migration history"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -569,7 +575,7 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert hashes(original) == before, "Rehearsal changed the stopped source or backup"
         return
 
-    if starter_upgrade:
+    if starter_upgrade or bricktory_upgrade:
         recovered_db = recovery / "database.sqlite"
         verify_runtime_refresh(candidate, recovered_db, image_url, restored_image, port)
         with fixture.server(candidate, port):
@@ -670,6 +676,7 @@ if __name__ == "__main__":
     mode.add_argument("--runtime-refresh", action="store_true", help="Verify the same-schema refresh from the 0.0.5 to the 0.0.6 pilot")
     mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 through the starter and Customize migrations")
     mode.add_argument("--customize-upgrade", action="store_true", help="Rehearse the Customize migrations from 0.0.7 Pilot 1")
+    mode.add_argument("--bricktory-upgrade", action="store_true", help="Rehearse the Bricktory and menu migrations from 0.0.8 Pilot 1")
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
@@ -679,7 +686,7 @@ if __name__ == "__main__":
         rehearse(
             args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), port,
             released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
-            customize_upgrade=args.customize_upgrade,
+            customize_upgrade=args.customize_upgrade, bricktory_upgrade=args.bricktory_upgrade,
         )
     if args.runtime_refresh:
         print("Runtime refresh passed: no migrations, restored login/media, draft privacy and published metadata.")
@@ -687,5 +694,7 @@ if __name__ == "__main__":
         print("Starter upgrade passed: expected migrations, existing login/content/media and menus preserved; no starter content seeded.")
     elif args.customize_upgrade:
         print("Customize upgrade passed: exact migrations, preserved site and backup, saved selections after restart, and safe fallbacks.")
+    elif args.bricktory_upgrade:
+        print("Bricktory upgrade passed: exact migrations, existing content and menus preserved, and no starter links seeded.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")
