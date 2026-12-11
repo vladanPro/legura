@@ -27,20 +27,23 @@ current dependency pins live in `Cargo.toml` and `.github/workflows/ci.yml`.
 On the development branch, new installations can start with a basic website
 or a blank site. The basic website creates an editable About page, a removable
 welcome post, a Home, About, and Blog header menu, and a separate About and Blog
-footer menu. You can change either menu in **Administration > Navigation**.
+footer menu. A blank site starts with an editable Home link. Manage menus and
+preview saved public links in **Administration > Navigation**.
 Upgrading an installation does not seed or replace its content or menus.
 
 **Appearance > Customize** manages the public site identity, color mode,
 palette, and homepage. It previews saved choices and can use a selected Media
 image as the public site icon without opening the rest of the library.
-See the [0.0.8 pilot notes](docs/releases/0.0.8-pilot.1.md) for upgrade and
+See the [0.0.9 pilot notes](docs/releases/0.0.9-pilot.1.md) for upgrade and
 rollback guidance.
 
 Pages V0 adds standalone plain-text pages under **Administration > Pages**.
 Create a draft, preview the saved content privately, then publish it under
 `/pages/` (for example, `/pages/o-nama`). Slugs are fixed after creation. Setting the
-page back to Draft hides it from visitors. Pages are separate from blog posts;
-navigation menus, rich text, and page-specific templates are not included.
+page back to Draft hides it from visitors. Pages are separate from blog posts,
+and publishing a page does not add it to a menu. The optional [Bricktory
+preview](docs/bricktory.md) lets editors save and publish Heading and Text blocks
+without replacing the ordinary page body.
 
 **Administration > Language** stores English or Serbian (Latin) independently
 for the admin interface and the public content. The language settings screen
