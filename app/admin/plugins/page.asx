@@ -1,0 +1,36 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { Card } from "@axonyx/ui/foundry/Card"
+
+page Plugins() {
+  data plugins: PluginSettings = loadPluginSettings()
+  return ASX {
+    <AdminFrame section="plugins" showBricktory={plugins.bricktory}>
+      <AdminPageHeader
+        title="Plugins"
+        description="Enable built-in tools without rebuilding or restarting Legura."
+      />
+      <Card title="Bricktory">
+        <p>Build page layouts with Heading and Text blocks. This is an experimental built-in editor, not an uploaded extension.</p>
+        <If when={plugins.bricktory}>
+          <p>Enabled</p>
+          <Else>
+            <p>Disabled</p>
+          </Else>
+        </If>
+        <p>Disabling hides editing and rejects editor actions. Saved drafts and published layouts are kept. Published pages remain visible.</p>
+        <form method="post" action={action SetPluginEnabled}>
+          <input type="hidden" name="plugin" value="bricktory" />
+          <If when={plugins.bricktory}>
+            <input type="hidden" name="enabled" value="false" />
+            <button type="submit" class="ax-button" data-variant="secondary">Disable Bricktory</button>
+            <Else>
+              <input type="hidden" name="enabled" value="true" />
+              <button type="submit" class="ax-button">Enable Bricktory</button>
+            </Else>
+          </If>
+        </form>
+      </Card>
+    </AdminFrame>
+  }
+}

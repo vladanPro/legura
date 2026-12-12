@@ -160,8 +160,22 @@ fn save(db: &Connection, input: SaveDraft) -> Result<SaveResult, AxNativeError> 
     })
 }
 
+#[cfg(test)]
 fn publish(db: &mut Connection, input: PublishDraft) -> rusqlite::Result<PublishResult> {
+    publish_guarded(db, input, None)
+}
+
+fn publish_guarded(
+    db: &mut Connection,
+    input: PublishDraft,
+    fallback: Option<bool>,
+) -> rusqlite::Result<PublishResult> {
     let transaction = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if let Some(default) = fallback {
+        if !crate::plugins::bricktory_enabled(&transaction, default)? {
+            return Ok(PublishResult::Unavailable);
+        }
+    }
     let draft: Option<Option<String>> = transaction.query_row(
         "SELECT draft.document FROM legura_pages AS page
          LEFT JOIN legura_bricktory_drafts AS draft ON draft.page_id = page.id
@@ -193,7 +207,7 @@ fn publish(db: &mut Connection, input: PublishDraft) -> rusqlite::Result<Publish
     Ok(PublishResult::Published)
 }
 
-fn open_database(path: &Path) -> Result<Connection, AxNativeError> {
+pub(crate) fn open_database(path: &Path) -> Result<Connection, AxNativeError> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         .map_err(|_| AxNativeError::Rejected)?;
     db.busy_timeout(Duration::from_secs(5))
@@ -209,9 +223,20 @@ pub fn register(
     base: &Path,
     enabled: bool,
 ) -> Result<(), AxNativeError> {
-    registry.register("legura.bricktory.enabled", move |_: ()| {
-        Ok::<_, ()>(enabled)
-    })?;
+    let database = if env.value("DB_URL").is_ok() {
+        Some(database_path(env, base)?)
+    } else {
+        None
+    };
+    let availability_path = database.clone();
+    registry.register(
+        "legura.bricktory.enabled",
+        move |_: ()| match &availability_path {
+            Some(path) => crate::plugins::bricktory_enabled(&open_database(path)?, enabled)
+                .map_err(|_| AxNativeError::Rejected),
+            None => Ok(false),
+        },
+    )?;
     registry.register(
         "legura.bricktory.public_layout",
         |input: PublicLayoutInput| Ok::<_, ()>(public_layout(input)),
@@ -219,6 +244,7 @@ pub fn register(
     registry.register("legura.bricktory.is_publishable", |document: String| {
         Ok::<_, ()>(is_publishable_document(&document))
     })?;
+    let creation_path = database.clone();
     registry.register(
         "legura.bricktory.new_page",
         move |input: NewPageInput| match input.editor.as_str() {
@@ -226,22 +252,53 @@ pub fn register(
                 body: input.body.ok_or(AxNativeError::Rejected)?,
                 target: "/admin/pages".into(),
             }),
-            "bricktory" if enabled => Ok(NewPageDraft {
-                // The legacy column is nonempty; ordinary publishing rejects a blank body.
-                body: " ".into(),
-                target: format!("/admin/bricktory/{}", input.id),
-            }),
+            "bricktory"
+                if creation_path.as_ref().is_some_and(|path| {
+                    open_database(path)
+                        .and_then(|db| {
+                            crate::plugins::bricktory_enabled(&db, enabled)
+                                .map_err(|_| AxNativeError::Rejected)
+                        })
+                        .unwrap_or(false)
+                }) =>
+            {
+                Ok(NewPageDraft {
+                    // The legacy column is nonempty; ordinary publishing rejects a blank body.
+                    body: " ".into(),
+                    target: format!("/admin/bricktory/{}", input.id),
+                })
+            }
             _ => Err(AxNativeError::Rejected),
         },
     )?;
-    if !enabled {
+    let Some(path) = database else {
         registry.register("legura.bricktory.publish", |_: PublishDraft| {
             Err::<PublishResult, _>(AxNativeError::Rejected)
         })?;
         return registry.register("legura.bricktory.save", |_: SaveDraft| {
             Err::<SaveResult, _>(AxNativeError::Rejected)
         });
-    }
+    };
+    let publication_path = path.clone();
+    registry.register("legura.bricktory.publish", move |input: PublishDraft| {
+        publish_guarded(&mut open_database(&publication_path)?, input, Some(enabled))
+            .map_err(|_| AxNativeError::Rejected)
+    })?;
+    registry.register("legura.bricktory.save", move |input: SaveDraft| {
+        let mut db = open_database(&path)?;
+        let tx = db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| AxNativeError::Rejected)?;
+        if !crate::plugins::bricktory_enabled(&tx, enabled).map_err(|_| AxNativeError::Rejected)? {
+            return Err(AxNativeError::Rejected);
+        }
+        let result = save(&tx, input)?;
+        tx.commit().map_err(|_| AxNativeError::Rejected)?;
+        Ok(result)
+    })
+}
+
+pub(crate) fn database_path(env: &AxEnv, base: &Path) -> Result<std::path::PathBuf, AxNativeError> {
     let config = env.database_config().map_err(|_| AxNativeError::Rejected)?;
     if config.driver != AxDatabaseDriver::Sqlite || config.transport != AxDataTransport::Direct {
         return Err(AxNativeError::Rejected);
@@ -254,17 +311,9 @@ pub fn register(
                 .or_else(|| url.strip_prefix("sqlite:"))
         })
         .ok_or(AxNativeError::Rejected)?;
-    let path = base
-        .join(path)
+    base.join(path)
         .canonicalize()
-        .map_err(|_| AxNativeError::Rejected)?;
-    let publication_path = path.clone();
-    registry.register("legura.bricktory.publish", move |input: PublishDraft| {
-        publish(&mut open_database(&publication_path)?, input).map_err(|_| AxNativeError::Rejected)
-    })?;
-    registry.register("legura.bricktory.save", move |input: SaveDraft| {
-        save(&open_database(&path)?, input)
-    })
+        .map_err(|_| AxNativeError::Rejected)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ param(
   [int] $Port = 3941,
   [ValidateSet("http", "javascript", "native")][string] $Mode = "http",
   [switch] $Posts,
+  [switch] $Plugins,
   [switch] $Users,
   [switch] $PostsTableAegis,
   [switch] $Theme,
@@ -22,6 +23,7 @@ param(
   [switch] $MediaBrowser
 )
 $ErrorActionPreference = "Stop"
+if ($Plugins -and ($Mode -ne "http" -or $PostsTableAegis -or $Media -or $Content -or $ContentEditor -or $PostEditor -or $ActiveEditor)) { throw "Plugins requires the compiled HTTP fixture without content/browser switches" }
 if ($PostsTableAegis -and ($Mode -ne "http" -or $Posts -or $Theme -or $BackupRestore -or $RefreshSchema -or $Media -or $Content -or $ContentEditor -or $PostEditor -or $ActiveEditor -or $NativeRetry)) {
   throw "PostsTableAegis requires a standalone fixture in HTTP mode"
 }
@@ -339,6 +341,41 @@ try {
   Start-Fixture
   Invoke-Request -Path "/admin" -Headers @{ Cookie = $cookie } | Out-Null
   $sessionProof = Get-Proof -Cookie $cookie
+  if ($Plugins) {
+    $pluginAction = "/__axonyx/action?path=%2Fadmin%2Fplugins&name=SetPluginEnabled"
+    Invoke-Request -Path "/admin/plugins" -Status 403 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers @{ Origin = $baseUrl; Accept = "text/html" } -Status 403 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=unknown&enabled=true" -Headers $sessionProof -Status 404 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    $pluginsPage = Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $cookie }
+    if (!$pluginsPage.Body.Contains("Disable Bricktory")) { throw "Plugin enable did not update the page" }
+    Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } | Out-Null
+    Invoke-Request -Path "/admin/bricktory" -Status 403 | Out-Null
+    $newPage = Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fpages%2Fnew&name=CreatePage" -Method POST -Body "title=Plugin+page&slug=plugin-page&editor=bricktory" -Headers $sessionProof -Status 303
+    $pageId = ([string]$newPage.Headers.Location).Split("/")[-1]
+    if ($pageId -notmatch '^[a-f0-9-]{36}$') { throw "Bricktory page creation did not redirect to its editor" }
+    $document = '{"version":1,"blocks":[{"kind":"text","text":"Plugin published layout"}]}'
+    $saveAction = "/__axonyx/action?path=%2Fadmin%2Fbricktory%2F$pageId&name=SaveBricktoryDraft"
+    $publishAction = "/__axonyx/action?path=%2Fadmin%2Fbricktory%2F$pageId&name=PublishBricktoryLayout"
+    $encoded = [Uri]::EscapeDataString($document)
+    Invoke-Request -Path $saveAction -Method POST -Body "id=$pageId&document=$encoded" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $publishAction -Method POST -Body "id=$pageId&expected_document=$encoded" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=false" -Headers $sessionProof -Status 303 | Out-Null
+    $pluginsPage = Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $cookie }
+    if (!$pluginsPage.Body.Contains("Enable Bricktory") -or $pluginsPage.Body.Contains('href="/admin/bricktory"')) { throw "Plugin disable did not update navigation" }
+    Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $saveAction -Method POST -Body "id=$pageId&document=$encoded" -Headers $sessionProof -Status 404 | Out-Null
+    Invoke-Request -Path $publishAction -Method POST -Body "id=$pageId&expected_document=$encoded" -Headers $sessionProof -Status 404 | Out-Null
+    $publicPage = Invoke-Request -Path "/pages/plugin-page"
+    if (!$publicPage.Body.Contains("Plugin published layout")) { throw "Disabling removed published layout" }
+    Stop-Fixture
+    Start-Fixture
+    Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    $draft = Invoke-Request -Path "/admin/bricktory/$pageId" -Headers @{ Cookie = $cookie }
+    if (!$draft.Body.Contains("Plugin published layout")) { throw "Re-enabling lost the saved draft" }
+    Write-Host "Built-in plugins HTTP passed: CSRF, live activation, route/action guards, publication retention and restart persistence."
+  }
   if ($PostsTableAegis) {
     $create = "/__axonyx/action?path=%2Fadmin%2Fposts%2Fnew&name=CreatePost"
     $post = "title=Aegis+table+draft&slug=aegis-table-draft&body=Fixture+body&status=draft"

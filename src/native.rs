@@ -3,6 +3,11 @@ use axonyx_runtime::native::{AxNativeError, AxNativeRegistry};
 
 pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
     let bricktory_enabled = std::env::var("LEGURA_BRICKTORY").as_deref() == Ok("1");
+    legura::plugins::register(
+        registry,
+        &axonyx_runtime::backend::AxEnv::from_env(),
+        &std::env::current_dir().map_err(|_| AxNativeError::Rejected)?,
+    )?;
     legura::bricktory::register(
         registry,
         &axonyx_runtime::backend::AxEnv::from_env(),

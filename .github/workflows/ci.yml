@@ -407,7 +407,7 @@ jobs:
           }
       - name: Verify isolated compiled setup and identity
         shell: pwsh
-        run: ./scripts/smoke-auth.ps1 -Port 3941 -Posts -Theme -BackupRestore -Users
+        run: ./scripts/smoke-auth.ps1 -Port 3941 -Posts -Theme -BackupRestore -Users -Plugins
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -447,7 +447,7 @@ jobs:
         run: cargo install cargo-axonyx --version '=${{ env.LEGURA_AXONYX_CLI_VERSION }}' --locked --debug
       - name: Smoke-test compiled setup and login
         shell: pwsh
-        run: ./scripts/smoke-auth.ps1 -Port 3941
+        run: ./scripts/smoke-auth.ps1 -Port 3941 -Plugins
   quality-gate:
     # Keep the context expected by the dev and main branch rules.
     name: Registry Compiled Auth

@@ -1,0 +1,7 @@
+action SetPluginEnabled(plugin: String, enabled: Bool) {
+  data administrator = loadAdministrator()
+  require input.plugin == "bricktory" else notFound()
+  data saved = Native.call("legura.plugins.set_enabled", { actor_id: administrator.id, plugin: input.plugin, enabled: input.enabled })
+  require saved else forbidden()
+  return redirect("/admin/plugins")
+}

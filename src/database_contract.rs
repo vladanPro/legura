@@ -140,6 +140,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261206020000_027_blank_home_menu/up.sql"),
         include_str!("../db/migrations/20261206020000_027_blank_home_menu/down.sql"),
     ),
+    (
+        "20261212000000_028",
+        include_str!("../db/migrations/20261212000000_028_plugins/up.sql"),
+        include_str!("../db/migrations/20261212000000_028_plugins/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -184,6 +189,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261206000000_025" => "bricktory_drafts",
                 "20261206010000_026" => "bricktory_publications",
                 "20261206020000_027" => "blank_home_menu",
+                "20261212000000_028" => "plugins",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -342,6 +348,17 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
     if count >= 26 {
         connection
             .prepare("SELECT page_id, document FROM legura_bricktory_publications LIMIT 0")?;
+    }
+    if count >= 28 {
+        connection.prepare("SELECT id, enabled FROM legura_plugins LIMIT 0")?;
+        ensure!(
+            !connection
+                .prepare(
+                    "SELECT 1 FROM legura_plugins WHERE id != 'bricktory' OR enabled NOT IN (0,1)"
+                )?
+                .exists([])?,
+            "invalid built-in plugin settings"
+        );
     }
     Ok(count)
 }
@@ -612,8 +629,12 @@ mod tests {
         fn initialize(starter: &str, before_migration: bool) -> Result<Connection> {
             let db = Connection::open_in_memory()?;
             db.execute_batch("PRAGMA foreign_keys=ON;")?;
-            let (menu, previous) = MIGRATIONS.split_last().expect("blank home menu migration");
-            for (_, up, _) in previous {
+            let position = MIGRATIONS
+                .iter()
+                .position(|migration| migration.0 == "20261206020000_027")
+                .expect("blank home menu migration");
+            let menu = &MIGRATIONS[position];
+            for (_, up, _) in &MIGRATIONS[..position] {
                 db.execute_batch(up)?;
             }
             if !before_migration {
@@ -659,7 +680,10 @@ mod tests {
             ["/", "/pages/about", "/posts"]
         );
         assert!(links(&initialize("blank", true)?)?.is_empty());
-        let (_, _, down) = MIGRATIONS.last().unwrap();
+        let (_, _, down) = MIGRATIONS
+            .iter()
+            .find(|migration| migration.0 == "20261206020000_027")
+            .unwrap();
         blank.execute_batch(down)?;
         assert_eq!(links(&blank)?, ["/"]);
         Ok(())

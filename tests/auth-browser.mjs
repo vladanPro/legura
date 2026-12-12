@@ -282,7 +282,7 @@ try {
   await page.reload();
   await page.locator("p").filter({ hasText: email }).waitFor();
   const adminNav = page.getByRole('navigation', { name: 'Administration', exact: true });
-  assert.equal(await adminNav.locator('svg.ax-icon--admin[aria-hidden="true"]').count(), 12);
+  assert.equal(await adminNav.locator('svg.ax-icon--admin[aria-hidden="true"]').count(), 13);
   await adminNav.getByRole("link", { name: "Manage posts", exact: true }).waitFor();
   assert.equal(await adminNav.locator('[data-active="true"]').getAttribute('href'), '/admin');
   const bricktoryEnabled = process.env.LEGURA_BRICKTORY === "1";

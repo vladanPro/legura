@@ -428,6 +428,7 @@ LATER_MIGRATIONS = [
     ("20261206000000_025", "bricktory_drafts"),
     ("20261206010000_026", "bricktory_publications"),
     ("20261206020000_027", "blank_home_menu"),
+    ("20261212000000_028", "plugins"),
 ]
 
 
