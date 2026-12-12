@@ -12,6 +12,13 @@ separately versioned plugin package. Adding a catalog entry alone does not
 install a plugin: its code, schema constraints, permissions and tests must also
 be explicitly integrated. There is no runtime discovery or uploaded-code loader.
 
+Plugin cards show a real workspace screenshot captured with synthetic content,
+an Active/Inactive badge, and a Details link. With scripts, Details opens a
+labelled native HTML dialog with browser-managed modal focus, Escape and a
+Close button. Without scripts, the same link opens an administrator-only
+details route. Editor and Subscriber accounts cannot read that route.
+The screenshot is a static preview, not content from the current installation.
+
 Only an active administrator may change activation at /admin/plugins.
 Actions use the standard session and CSRF boundary and recheck the administrator
 in the database transaction. Unknown plugin identifiers are rejected.

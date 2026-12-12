@@ -344,11 +344,18 @@ try {
   if ($Plugins) {
     $pluginAction = "/__axonyx/action?path=%2Fadmin%2Fplugins&name=SetPluginEnabled"
     Invoke-Request -Path "/admin/plugins" -Status 403 | Out-Null
+    Invoke-Request -Path "/admin/plugins/bricktory" -Status 403 | Out-Null
+    Invoke-Request -Path "/admin/plugins/unknown" -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    $pluginDetail = Invoke-Request -Path "/admin/plugins/bricktory" -Headers @{ Cookie = $cookie }
+    if (!$pluginDetail.Body.Contains('When you deactivate it')) { throw 'Plugin details fallback did not render' }
+    $pluginImage = Invoke-Request -Path "/plugins/bricktory-preview.png"
+    if ($pluginImage.Headers['Content-Type'] -notmatch 'image/png') { throw 'Plugin preview image was not served' }
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers @{ Origin = $baseUrl; Accept = "text/html" } -Status 403 | Out-Null
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=unknown&enabled=true" -Headers $sessionProof -Status 404 | Out-Null
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
     $pluginsPage = Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $cookie }
     if (!$pluginsPage.Body.Contains("Disable Bricktory")) { throw "Plugin enable did not update the page" }
+    if (!$pluginsPage.Body.Contains('plugin-details-bricktory') -or !$pluginsPage.Body.Contains('Active') -or !$pluginsPage.Body.Contains('/plugins.js')) { throw 'Plugin preview/details controls are missing' }
     if (!$pluginsPage.Body.Contains('data-plugin-id="bricktory"') -or !$pluginsPage.Body.Contains('These tools are bundled with Legura') -or $pluginsPage.Body.Contains('Sterling')) { throw "Plugin catalog did not render the actual bundled tools" }
     Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } | Out-Null
     Invoke-Request -Path "/admin/bricktory" -Status 403 | Out-Null
@@ -364,6 +371,8 @@ try {
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=false" -Headers $sessionProof -Status 303 | Out-Null
     $pluginsPage = Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $cookie }
     if (!$pluginsPage.Body.Contains("Enable Bricktory") -or $pluginsPage.Body.Contains('href="/admin/bricktory"')) { throw "Plugin disable did not update navigation" }
+    $inactiveDetail = Invoke-Request -Path "/admin/plugins/bricktory" -Headers @{ Cookie = $cookie }
+    if (!$inactiveDetail.Body.Contains('Inactive') -or $inactiveDetail.Body.Contains('Open workspace')) { throw 'Plugin details did not reflect deactivation' }
     Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
     Invoke-Request -Path $saveAction -Method POST -Body "id=$pageId&document=$encoded" -Headers $sessionProof -Status 404 | Out-Null
     Invoke-Request -Path $publishAction -Method POST -Body "id=$pageId&expected_document=$encoded" -Headers $sessionProof -Status 404 | Out-Null

@@ -8,6 +8,10 @@ struct PluginDefinition {
     title: &'static str,
     description: &'static str,
     workspace: &'static str,
+    details: &'static str,
+    permissions: &'static str,
+    preview: &'static str,
+    preview_alt: &'static str,
 }
 
 const BUILTIN_PLUGINS: &[PluginDefinition] = &[PluginDefinition {
@@ -16,6 +20,10 @@ const BUILTIN_PLUGINS: &[PluginDefinition] = &[PluginDefinition {
     description:
         "Build page layouts with Heading and Text blocks. This is an experimental built-in editor.",
     workspace: "/admin/bricktory",
+    details: "Create a page with Heading and Text blocks, reorder them and preview the layout as you work. Save a private draft before publishing. A later private edit does not replace the published layout until you publish again.",
+    permissions: "Administrators can activate this tool. Administrators and Editors can edit page layouts. Subscribers cannot use the editor.",
+    preview: "/plugins/bricktory-preview.png",
+    preview_alt: "Bricktory workspace with Heading and Text blocks beside the live page preview",
 }];
 
 fn is_known(id: &str) -> bool {
@@ -40,6 +48,10 @@ struct PluginEntry {
     workspace: String,
     enabled: bool,
     action_label: String,
+    details: String,
+    permissions: String,
+    preview: String,
+    preview_alt: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -59,6 +71,10 @@ fn catalog(db: &Connection, fallback: bool) -> rusqlite::Result<PluginCatalog> {
                 title: definition.title.into(),
                 description: definition.description.into(),
                 workspace: definition.workspace.into(),
+                details: definition.details.into(),
+                permissions: definition.permissions.into(),
+                preview: definition.preview.into(),
+                preview_alt: definition.preview_alt.into(),
                 enabled,
                 action_label: format!(
                     "{} {}",
@@ -123,6 +139,15 @@ pub fn register(
     registry.register("legura.plugins.is_known", |id: String| {
         Ok::<_, AxNativeError>(is_known(&id))
     })?;
+    let details_path = path.clone();
+    registry.register("legura.plugins.detail", move |id: String| {
+        let catalog = catalog(
+            &crate::bricktory::open_database(&details_path)?,
+            bricktory_default,
+        )
+        .map_err(|_| AxNativeError::Rejected)?;
+        Ok::<_, AxNativeError>(catalog.entries.into_iter().find(|entry| entry.id == id))
+    })?;
     registry.register("legura.plugins.set_enabled", move |input: SetEnabled| {
         set_enabled(&mut crate::bricktory::open_database(&path)?, input)
             .map_err(|_| AxNativeError::Rejected)
@@ -147,6 +172,12 @@ mod tests {
         assert_eq!(entry.id, "bricktory");
         assert_eq!(entry.title, "Bricktory");
         assert_eq!(entry.workspace, "/admin/bricktory");
+        assert_eq!(entry.preview, "/plugins/bricktory-preview.png");
+        assert!(
+            !entry.details.is_empty()
+                && !entry.permissions.is_empty()
+                && !entry.preview_alt.is_empty()
+        );
         assert_eq!(entry.action_label, "Enable Bricktory");
         assert!(!initial.bricktory);
         assert!(catalog(&db, true)?.bricktory);
@@ -246,6 +277,14 @@ mod tests {
         let mut registry = AxNativeRegistry::default();
         crate::bricktory::register(&mut registry, &env, std::path::Path::new("."), false)?;
         register(&mut registry, &env, std::path::Path::new("."), false)?;
+        assert_eq!(
+            registry.call("legura.plugins.detail", json!("sterling"))?,
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            registry.call("legura.plugins.detail", json!("bricktory"))?["title"],
+            "Bricktory"
+        );
         assert_eq!(
             registry.call("legura.plugins.is_known", json!("sterling"))?,
             false
