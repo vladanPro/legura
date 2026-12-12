@@ -349,6 +349,7 @@ try {
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
     $pluginsPage = Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $cookie }
     if (!$pluginsPage.Body.Contains("Disable Bricktory")) { throw "Plugin enable did not update the page" }
+    if (!$pluginsPage.Body.Contains('data-plugin-id="bricktory"') -or !$pluginsPage.Body.Contains('These tools are bundled with Legura') -or $pluginsPage.Body.Contains('Sterling')) { throw "Plugin catalog did not render the actual bundled tools" }
     Invoke-Request -Path "/admin/bricktory" -Headers @{ Cookie = $cookie } | Out-Null
     Invoke-Request -Path "/admin/bricktory" -Status 403 | Out-Null
     $newPage = Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fpages%2Fnew&name=CreatePage" -Method POST -Body "title=Plugin+page&slug=plugin-page&editor=bricktory" -Headers $sessionProof -Status 303

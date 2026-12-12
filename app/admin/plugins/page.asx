@@ -10,27 +10,32 @@ page Plugins() {
         title="Plugins"
         description="Enable built-in tools without rebuilding or restarting Legura."
       />
-      <Card title="Bricktory">
-        <p>Build page layouts with Heading and Text blocks. This is an experimental built-in editor, not an uploaded extension.</p>
-        <If when={plugins.bricktory}>
-          <p>Enabled</p>
-          <Else>
-            <p>Disabled</p>
-          </Else>
-        </If>
-        <p>Disabling hides editing and rejects editor actions. Saved drafts and published layouts are kept. Published pages remain visible.</p>
-        <form method="post" action={action SetPluginEnabled}>
-          <input type="hidden" name="plugin" value="bricktory" />
-          <If when={plugins.bricktory}>
-            <input type="hidden" name="enabled" value="false" />
-            <button type="submit" class="ax-button" data-variant="secondary">Disable Bricktory</button>
-            <Else>
-              <input type="hidden" name="enabled" value="true" />
-              <button type="submit" class="ax-button">Enable Bricktory</button>
-            </Else>
-          </If>
-        </form>
-      </Card>
+      <p>These tools are bundled with Legura {plugins.legura_version}. Uploading third-party extensions is not supported.</p>
+      <Each items={plugins.entries} as="plugin">
+        <section data-plugin-id={plugin.id}>
+          <Card title={plugin.title}>
+            <p>{plugin.description}</p>
+            <If when={plugin.enabled}>
+              <p>Enabled</p>
+              <a class="ax-button" data-variant="secondary" href={plugin.workspace}>Open workspace</a>
+              <Else>
+                <p>Disabled</p>
+              </Else>
+            </If>
+            <form method="post" action={action SetPluginEnabled}>
+              <input type="hidden" name="plugin" value={plugin.id} />
+              <If when={plugin.enabled}>
+                <input type="hidden" name="enabled" value="false" />
+                <Else>
+                  <input type="hidden" name="enabled" value="true" />
+                </Else>
+              </If>
+              <button type="submit" class="ax-button">{plugin.action_label}</button>
+            </form>
+          </Card>
+        </section>
+      </Each>
+      <p>Disabling hides editing and rejects editor actions. Saved drafts and published layouts are kept. Published pages remain visible.</p>
     </AdminFrame>
   }
 }
