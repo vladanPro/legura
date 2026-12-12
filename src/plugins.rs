@@ -1,0 +1,202 @@
+//! Activation of built-in modules; never loads executable code from an upload.
+use axonyx_runtime::native::{AxNativeError, AxNativeRegistry};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use serde::Deserialize;
+
+pub(crate) fn bricktory_enabled(db: &Connection, fallback: bool) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT enabled FROM legura_plugins WHERE id='bricktory'",
+        [],
+        |row| row.get(0),
+    )
+    .optional()
+    .map(|value| value.unwrap_or(fallback))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetEnabled {
+    actor_id: String,
+    plugin: String,
+    enabled: bool,
+}
+
+fn set_enabled(db: &mut Connection, input: SetEnabled) -> rusqlite::Result<bool> {
+    if input.plugin != "bricktory" {
+        return Ok(false);
+    }
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let changed = tx.execute(
+        "INSERT INTO legura_plugins(id, enabled)
+         SELECT ?1, ?2 WHERE EXISTS (
+           SELECT 1 FROM legura_users WHERE id=?3 AND status='active' AND role='admin')
+         ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled",
+        params![input.plugin, input.enabled, input.actor_id],
+    )?;
+    tx.commit()?;
+    Ok(changed == 1)
+}
+
+pub fn register(
+    registry: &mut AxNativeRegistry,
+    env: &axonyx_runtime::backend::AxEnv,
+    base: &std::path::Path,
+) -> Result<(), AxNativeError> {
+    let path = crate::bricktory::database_path(env, base)?;
+    registry.register("legura.plugins.set_enabled", move |input: SetEnabled| {
+        set_enabled(&mut crate::bricktory::open_database(&path)?, input)
+            .map_err(|_| AxNativeError::Rejected)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rollback_refuses_to_discard_an_activation_choice() -> rusqlite::Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        let up = include_str!("../db/migrations/20261212000000_028_plugins/up.sql");
+        let down = include_str!("../db/migrations/20261212000000_028_plugins/down.sql");
+        db.execute_batch(up)?;
+        db.execute_batch(down)?;
+        db.execute_batch(up)?;
+        db.execute("INSERT INTO legura_plugins VALUES ('bricktory', 0)", [])?;
+        let tx = db.transaction()?;
+        assert!(tx.execute_batch(down).is_err());
+        tx.rollback()?;
+        assert!(!bricktory_enabled(&db, true)?);
+        Ok(())
+    }
+
+    #[test]
+    fn activation_is_persisted_admin_only_and_unknown_plugins_are_rejected() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE legura_users(id TEXT, status TEXT, role TEXT);
+            INSERT INTO legura_users VALUES ('admin','active','admin'),
+            ('editor','active','editor'), ('disabled','disabled','admin');",
+        )
+        .unwrap();
+        db.execute_batch(include_str!(
+            "../db/migrations/20261212000000_028_plugins/up.sql"
+        ))
+        .unwrap();
+        let change = |actor: &str, plugin: &str, enabled| SetEnabled {
+            actor_id: actor.into(),
+            plugin: plugin.into(),
+            enabled,
+        };
+        assert!(bricktory_enabled(&db, true).unwrap());
+        assert!(!bricktory_enabled(&db, false).unwrap());
+        for actor in ["editor", "disabled", "missing"] {
+            assert!(!set_enabled(&mut db, change(actor, "bricktory", true)).unwrap());
+        }
+        assert!(!set_enabled(&mut db, change("admin", "unknown", true)).unwrap());
+        assert!(set_enabled(&mut db, change("admin", "bricktory", true)).unwrap());
+        assert!(bricktory_enabled(&db, false).unwrap());
+        assert!(set_enabled(&mut db, change("admin", "bricktory", false)).unwrap());
+        assert!(!bricktory_enabled(&db, true).unwrap());
+        db.execute(
+            "UPDATE legura_users SET status='disabled' WHERE id='admin'",
+            [],
+        )
+        .unwrap();
+        assert!(!set_enabled(&mut db, change("admin", "bricktory", true)).unwrap());
+        assert!(!bricktory_enabled(&db, true).unwrap());
+    }
+
+    #[test]
+    fn registered_editor_rechecks_activation_without_restart_and_keeps_content(
+    ) -> anyhow::Result<()> {
+        use axonyx_runtime::backend::AxEnv;
+        use serde_json::json;
+        let path = std::env::temp_dir().join(format!(
+            "legura-plugins-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        let mut db = Connection::open(&path)?;
+        for (_, up, _) in crate::database_contract::MIGRATIONS {
+            db.execute_batch(up)?;
+        }
+        db.execute_batch("INSERT INTO legura_users(id,email,role,status) VALUES ('admin','admin@example.test','admin','active');
+            INSERT INTO legura_pages(id,title,slug,body,status) VALUES ('page','Page','page','Original body','draft');")?;
+        let env = AxEnv::new()
+            .with_secret("db_dialect", "sqlite")
+            .with_secret("db_transport", "direct")
+            .with_secret("db_url", format!("sqlite://{}", path.to_string_lossy()));
+        let mut registry = AxNativeRegistry::default();
+        crate::bricktory::register(&mut registry, &env, std::path::Path::new("."), false)?;
+        let toggle = |enabled| SetEnabled {
+            actor_id: "admin".into(),
+            plugin: "bricktory".into(),
+            enabled,
+        };
+        assert_eq!(
+            registry.call("legura.bricktory.enabled", json!(null))?,
+            false
+        );
+        assert!(set_enabled(&mut db, toggle(true))?);
+        assert_eq!(
+            registry.call("legura.bricktory.enabled", json!(null))?,
+            true
+        );
+        let document = r#"{"version":1,"blocks":[{"kind":"text","text":"Published layout"}]}"#;
+        let saved = registry.call(
+            "legura.bricktory.save",
+            json!({"actor_id":"admin","page_id":"page","document":document}),
+        )?;
+        assert_eq!(saved["saved"], true);
+        assert_eq!(
+            registry.call(
+                "legura.bricktory.publish",
+                json!({"actor_id":"admin","page_id":"page","expected_document":document})
+            )?,
+            "published"
+        );
+        assert!(set_enabled(&mut db, toggle(false))?);
+        assert_eq!(
+            registry.call("legura.bricktory.enabled", json!(null))?,
+            false
+        );
+        assert!(registry
+            .call(
+                "legura.bricktory.save",
+                json!({"actor_id":"admin","page_id":"page","document":document})
+            )
+            .is_err());
+        assert_eq!(
+            registry.call(
+                "legura.bricktory.publish",
+                json!({"actor_id":"admin","page_id":"page","expected_document":document})
+            )?,
+            "unavailable"
+        );
+        assert_eq!(
+            registry.call(
+                "legura.bricktory.public_layout",
+                json!({"document":document,"fallback":"Original body"})
+            )?["excerpt"],
+            "Published layout"
+        );
+        let body: String =
+            db.query_row("SELECT body FROM legura_pages WHERE id='page'", [], |r| {
+                r.get(0)
+            })?;
+        assert_eq!(body, "Original body");
+        assert!(set_enabled(&mut db, toggle(true))?);
+        let draft: String = db.query_row(
+            "SELECT document FROM legura_bricktory_drafts WHERE page_id='page'",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(draft, document);
+        drop(registry);
+        drop(db);
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
+}

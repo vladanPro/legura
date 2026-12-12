@@ -60,6 +60,8 @@ foreach ($account in @(
   $memberCookie = ([string]$login.Headers["Set-Cookie"]).Split(';')[0]
   if ($account.Role -eq "editor") { $editorCookie = $memberCookie }
   Invoke-Request -Path "/admin/categories" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
+  Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
+  Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fplugins&name=SetPluginEnabled" -Method POST -Body "plugin=bricktory&enabled=true" -Headers (Get-Proof -Cookie $memberCookie) -Status 403 | Out-Null
   Invoke-Request -Path "/admin/categories/missing" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
   Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fcategories&name=CreateCategory" -Method POST -Body "name=Denied&slug=denied" -Headers (Get-Proof -Cookie $memberCookie) -Status 403 | Out-Null
   Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fcategories%2Fmissing&name=UpdateCategory" -Method POST -Body "id=missing&name=Denied&slug=denied" -Headers (Get-Proof -Cookie $memberCookie) -Status 403 | Out-Null
@@ -69,7 +71,7 @@ foreach ($account in @(
       $ownProfile.Body.Contains($identity.email) -or $ownProfile.Body -match 'password_hash|session_generation|argon2') {
     throw "Own profile exposed another account or internal credential data"
   }
-  if ($ownProfile.Body -match 'href="/admin/(users|settings|language|media)"') {
+  if ($ownProfile.Body -match 'href="/admin/(users|settings|language|media|plugins)"') {
     throw "Own profile offered forbidden administration links"
   }
   if ($account.Role -eq "subscriber" -and $ownProfile.Body -match 'href="/admin/(posts|pages)"') {
