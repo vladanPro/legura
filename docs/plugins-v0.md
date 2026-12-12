@@ -4,6 +4,14 @@ This development feature activates bundled code, not uploaded packages.
 Bricktory is the first registered tool. Sterling is a future shop concept,
 not an installed or available plugin.
 
+The administrator list is rendered from a server-side built-in catalog, shared
+with mutation identifier validation. The catalog owns each tool's identifier,
+title, description and workspace route; activation is read from the database.
+The displayed Legura version identifies the containing product build, not a
+separately versioned plugin package. Adding a catalog entry alone does not
+install a plugin: its code, schema constraints, permissions and tests must also
+be explicitly integrated. There is no runtime discovery or uploaded-code loader.
+
 Only an active administrator may change activation at /admin/plugins.
 Actions use the standard session and CSRF boundary and recheck the administrator
 in the database transaction. Unknown plugin identifiers are rejected.
