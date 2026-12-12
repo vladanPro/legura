@@ -449,6 +449,8 @@ def smoke(archive, root):
     original_config = config.read_bytes()
     with server(original):
         client = Client()
+        preview, headers = client.request("/plugins/bricktory-preview.jpg", 200)
+        assert headers.get_content_type() == "image/jpeg" and preview.startswith(b"\xff\xd8\xff"), "Plugin preview bytes must match the declared image type"
         client.request("/setup", 200)
         client.action("/setup", "Install", fields={
             "siteName": "Native download candidate", "email": EMAIL, "password": PASSWORD,
