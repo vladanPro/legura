@@ -53,6 +53,10 @@ component AdminFrame(section = "overview", showAdmin = true, showContent = true,
           </If>
           <If when={showAdmin}>
             <SidebarSection title="Website">
+              <SidebarItem href="/admin/plugins" active={section == "plugins"}>
+                <FoundryIcon icon="admin-settings" />
+                <span>Plugins</span>
+              </SidebarItem>
               <SidebarItem href="/admin/settings" active={section == "settings"}>
                 <FoundryIcon icon="admin-settings" />
                 <span>Settings</span>

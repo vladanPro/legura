@@ -201,4 +201,23 @@
 @media (max-width: 40rem) { .legura-header { flex-direction: column; } .legura-main { margin-block: 1.5rem; } }
 @media (max-width: 40rem) { .legura-theme-choices, .legura-public[data-legura-public-theme='editorial'] .legura-post-list { grid-template-columns: 1fr; } }
 .legura-operation-feedback:empty { display: none; }
+.legura-plugin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 28rem)); gap: 1.25rem; margin-block: 1.5rem; }
+.legura-plugin-card { min-width: 0; }
+.legura-plugin-card .ax-card { height: 100%; box-sizing: border-box; }
+.legura-plugin-card[data-active='true'] .ax-card { border-color: var(--ax-primary); }
+.legura-plugin-preview { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 1264 / 990; object-fit: contain; border-radius: var(--ax-radius-md); background: var(--ax-surface-2); }
+.legura-plugin-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-block-start: 1rem; }
+.legura-plugin-heading .ax-card__title { margin: 0; }
+.legura-plugin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-block-start: 1rem; }
+.legura-plugin-actions form { margin: 0; }
+.legura-plugin-dialog { width: min(52rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: 0; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-lg); background: var(--ax-card-surface, var(--ax-surface)); color: var(--ax-text); }
+.legura-plugin-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.legura-plugin-dialog__header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--ax-border); background: var(--ax-card-surface, var(--ax-surface)); }
+.legura-plugin-dialog__header h2 { margin: 0; font-size: 1.25rem; }
+.legura-plugin-dialog__header form { margin: 0; }
+.legura-plugin-dialog__body { padding: 1.25rem; overflow-wrap: anywhere; }
+.legura-plugin-dialog .legura-plugin-preview { max-height: 16rem; }
+.legura-plugin-details { max-width: 60rem; line-height: 1.7; }
+.legura-plugin-details h3 { font-size: 1rem; margin-block: 1.5rem .5rem; }
+.legura-plugin-details .legura-plugin-preview { margin-block: 1rem; }
 .legura-delete-feedback-form [data-ax-field-error]:empty { display: none; }

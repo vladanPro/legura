@@ -11,6 +11,10 @@ without forcing the user to learn the framework underneath.
 
 ## Status
 
+The development branch is preparing [0.0.10 Pilot 1](docs/releases/0.0.10-pilot.1.md)
+with built-in plugin activation, previews and details. It is not published yet;
+0.0.9 Pilot 1 remains the current download until a separate release is approved.
+
 Legura is a source and native-package pilot with setup, administration, posts,
 editor, media and backup/restore flows. The runtime-only package can initialize
 a fresh local SQLite installation without Cargo at runtime.

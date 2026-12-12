@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "legura"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "anyhow",
  "axonyx-runtime",

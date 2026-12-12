@@ -336,6 +336,21 @@ export type LeguraPagesUpdateInput {
   trashed: Optional<Int>
 }
 
+export type LeguraPluginsRow {
+  id: String
+  enabled: Int
+}
+
+export type LeguraPluginsCreateInput {
+  id: String
+  enabled: Int
+}
+
+export type LeguraPluginsUpdateInput {
+  id: Optional<String>
+  enabled: Optional<Int>
+}
+
 export type LeguraPostCategoriesRow {
   post_id: String
   category_id: String

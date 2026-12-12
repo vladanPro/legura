@@ -1,9 +1,11 @@
 # Bricktory workspace preview
 
 Bricktory is an experimental, built-in entry point for a future visual Pages
-editor. It is off by default. Set the server process environment variable
-`LEGURA_BRICKTORY=1` and restart the compiled server to reveal its link in the
-shared admin navigation for content managers. The route requires the existing
+editor. It is off by default. Administrators can enable or disable it at
+`/admin/plugins` without rebuilding or restarting the server. Until the first
+saved choice, `LEGURA_BRICKTORY=1` supplies the initial enabled state.
+The saved database choice overrides that environment default. The link appears
+in the shared admin navigation for content managers. The route requires the existing
 content-management permission; when disabled, an authorized visitor cannot
 open the workspace.
 
