@@ -21,6 +21,18 @@ pub fn reader_accepts_producer(reader: &str, producer: &str) -> bool {
                     "0.0.9",
                     "0.0.1" | "0.0.2" | "0.0.3" | "0.0.4" | "0.0.5" | "0.0.6" | "0.0.7" | "0.0.8"
                 )
+                | (
+                    "0.0.10",
+                    "0.0.1"
+                        | "0.0.2"
+                        | "0.0.3"
+                        | "0.0.4"
+                        | "0.0.5"
+                        | "0.0.6"
+                        | "0.0.7"
+                        | "0.0.8"
+                        | "0.0.9"
+                )
         )
 }
 
@@ -113,11 +125,30 @@ mod tests {
         for producer in [
             "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
         ] {
-            assert!(current_reader_accepts(producer));
+            assert!(reader_accepts_producer("0.0.9", producer));
         }
         for producer in ["0.0.0", "0.0.10", "0.0.8-pilot.1", ""] {
-            assert!(!current_reader_accepts(producer));
+            assert!(!reader_accepts_producer("0.0.9", producer));
         }
         assert!(!reader_accepts_producer("0.0.8", "0.0.9"));
+    }
+
+    #[test]
+    fn plugins_release_accepts_known_backups_but_not_future_or_prerelease_producers() {
+        assert_eq!(env!("CARGO_PKG_VERSION"), "0.0.10");
+        for producer in [
+            "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
+            "0.0.10",
+        ] {
+            assert!(current_reader_accepts(producer), "{producer}");
+        }
+        for producer in ["0.0.0", "0.0.11", "0.0.10-dev", "0.0.9-pilot.1", ""] {
+            assert!(!current_reader_accepts(producer), "{producer}");
+        }
+        for reader in [
+            "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
+        ] {
+            assert!(!reader_accepts_producer(reader, "0.0.10"), "{reader}");
+        }
     }
 }

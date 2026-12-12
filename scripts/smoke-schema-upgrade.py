@@ -11,6 +11,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import subprocess
 from tempfile import TemporaryDirectory
 
 
@@ -569,8 +570,8 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.8"
     if plugins_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.9"
-    if starter_upgrade or customize_upgrade or bricktory_upgrade:
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.9"
+    if starter_upgrade or customize_upgrade or bricktory_upgrade or plugins_upgrade:
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.10"
 
     database, media, image_id, image_url = seed_prior(
         prior, port, blank_starter=customize_upgrade or bricktory_upgrade,
@@ -630,6 +631,13 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     report = json.loads(fixture.maintenance(candidate, "upgrade-rehearse", archive, workspace, capture=True))
     assert report["migrations_applied"] == expected_pending and report["archive"]["files"] == 2, report
     migrated = workspace / "rehearsed.legura"
+    if plugins_upgrade:
+        fixture.maintenance(prior, "archive-verify", archive)
+        rejected = subprocess.run(
+            [fixture.native_executable(prior, "legura-maintenance"), "archive-verify", migrated],
+            cwd=prior, capture_output=True, text=True, timeout=60,
+        )
+        assert rejected.returncode != 0 and "Unsupported archive contract" in rejected.stderr, "The old reader must reject a new-version backup"
     recovery = workspace / "verified-recovery"
     fixture.maintenance(candidate, "upgrade-preflight", candidate, migrated, recovery)
     assert migration_history(recovery / "database.sqlite") == current_history, "Rehearsed migration history differs from the candidate"
@@ -790,6 +798,6 @@ if __name__ == "__main__":
     elif args.bricktory_upgrade:
         print("Bricktory upgrade passed: exact migrations, existing content and menus preserved, and no starter links seeded.")
     elif args.plugins_upgrade:
-        print("Plugin upgrade passed: published 0.0.9 source, exact migration, retained content, flag fallback, restart overrides and backup recovery. Development rehearsal only.")
+        print("Plugin upgrade passed: published 0.0.9 to 0.0.10, exact migration, retained content, restart overrides, backup recovery and old-reader refusal. Candidate rehearsal only; no publication or service switch authorized.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")
