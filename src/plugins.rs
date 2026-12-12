@@ -22,7 +22,7 @@ const BUILTIN_PLUGINS: &[PluginDefinition] = &[PluginDefinition {
     workspace: "/admin/bricktory",
     details: "Create a page with Heading and Text blocks, reorder them and preview the layout as you work. Save a private draft before publishing. A later private edit does not replace the published layout until you publish again.",
     permissions: "Administrators can activate this tool. Administrators and Editors can edit page layouts. Subscribers cannot use the editor.",
-    preview: "/plugins/bricktory-preview.png",
+    preview: "/plugins/bricktory-preview.jpg",
     preview_alt: "Bricktory workspace with Heading and Text blocks beside the live page preview",
 }];
 
@@ -172,7 +172,11 @@ mod tests {
         assert_eq!(entry.id, "bricktory");
         assert_eq!(entry.title, "Bricktory");
         assert_eq!(entry.workspace, "/admin/bricktory");
-        assert_eq!(entry.preview, "/plugins/bricktory-preview.png");
+        assert_eq!(entry.preview, "/plugins/bricktory-preview.jpg");
+        assert_eq!(
+            image::guess_format(include_bytes!("../public/plugins/bricktory-preview.jpg"))?,
+            image::ImageFormat::Jpeg,
+        );
         assert!(
             !entry.details.is_empty()
                 && !entry.permissions.is_empty()

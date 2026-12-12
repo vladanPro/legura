@@ -348,8 +348,8 @@ try {
     Invoke-Request -Path "/admin/plugins/unknown" -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
     $pluginDetail = Invoke-Request -Path "/admin/plugins/bricktory" -Headers @{ Cookie = $cookie }
     if (!$pluginDetail.Body.Contains('When you deactivate it')) { throw 'Plugin details fallback did not render' }
-    $pluginImage = Invoke-Request -Path "/plugins/bricktory-preview.png"
-    if ($pluginImage.Headers['Content-Type'] -notmatch 'image/png') { throw 'Plugin preview image was not served' }
+    $pluginImage = Invoke-Request -Path "/plugins/bricktory-preview.jpg"
+    if ($pluginImage.Headers['Content-Type'] -notmatch 'image/jpeg') { throw 'Plugin preview image was not served as JPEG' }
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers @{ Origin = $baseUrl; Accept = "text/html" } -Status 403 | Out-Null
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=unknown&enabled=true" -Headers $sessionProof -Status 404 | Out-Null
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
