@@ -2,6 +2,10 @@
 
 This is a scoped plan, not a completion percentage or promised release date.
 
+Current development checkpoint: [0.0.10 Pilot 1 candidate](releases/0.0.10-pilot.1.md)
+prepares Plugins V0 and its cross-version backup policy. Publication, full
+candidate release gates and updating the download site remain separate steps.
+
 ## 0. Framework Gates
 
 - Completed: preview/compiled action-validation parity and allowlisted,

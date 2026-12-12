@@ -31,8 +31,10 @@ available. Re-enabling restores access to saved editor content.
 
 Migration 028 adds settings without seeding or modifying content.
 It refuses rollback while stored activation choices exist.
-Do not release this schema as another 0.0.9 package: a future product release
-must update backup compatibility and pass native archive upgrade rehearsals.
+This schema targets the 0.0.10 Pilot 1 candidate. Its backup reader accepts
+known producers 0.0.1 through 0.0.10; older readers reject 0.0.10 archives.
+Native archive upgrade gates must pass before publication. Never replace the
+published 0.0.9 package with a different schema.
 
 ## Verification
 
@@ -45,7 +47,7 @@ published-page retention and restart persistence. It never uses the local CMS da
 ## Upgrade Rehearsal
 
 `python -B scripts/smoke-schema-upgrade.py PRIOR_PACKAGE CANDIDATE_PACKAGE --plugins-upgrade`
-starts with a fresh extracted 0.0.9 Pilot 1 package and a development candidate.
+starts with a fresh extracted 0.0.9 Pilot 1 package and a 0.0.10 candidate.
 It seeds published content, an independent private Bricktory draft and media,
 then rehearses the backup migration into new files. Exactly migration 028 must
 be pending, and all existing CMS table contents must remain unchanged.
@@ -53,5 +55,6 @@ The test verifies environment-flag fallback, persisted choices overriding that
 flag after restart, private draft retention and backup/restore of activation.
 The source database, media, configuration and pre-upgrade archive are hashed
 and must remain unchanged. CI pins both published platform archive checksums.
-This development-schema rehearsal is not approval to publish a replacement
-0.0.9 package or proof of compatibility with a not-yet-selected release version.
+The published 0.0.9 reader must reject the newly produced archive while still
+reading its original backup. Passing a rehearsal does not authorize publication
+or switching a real installation; both platform release gates remain required.
