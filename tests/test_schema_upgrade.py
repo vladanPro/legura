@@ -17,6 +17,34 @@ spec.loader.exec_module(upgrade)
 
 
 class MigrationExpectations(unittest.TestCase):
+    def test_content_snapshot_is_read_only_and_excludes_activation_and_sessions(self):
+        with TemporaryDirectory(prefix="legura-plugin-snapshot-") as root:
+            path = Path(root) / "content.db"
+            with closing(sqlite3.connect(path)) as db:
+                db.executescript(
+                    "CREATE TABLE legura_pages(id TEXT PRIMARY KEY, body TEXT);"
+                    "CREATE TABLE legura_plugins(id TEXT PRIMARY KEY, enabled INTEGER);"
+                    "CREATE TABLE ax_sessions(id TEXT);"
+                    "INSERT INTO legura_pages VALUES ('b','private'),('a','published');"
+                )
+            before = path.read_bytes()
+            expected = {"legura_pages": [("a", "published"), ("b", "private")]}
+            self.assertEqual(upgrade.content_snapshot(path), expected)
+            self.assertEqual(path.read_bytes(), before)
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("INSERT INTO legura_plugins VALUES ('bricktory',1)")
+                db.execute("INSERT INTO ax_sessions VALUES ('new-session')")
+                db.commit()
+            self.assertEqual(upgrade.content_snapshot(path), expected)
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("UPDATE legura_pages SET body='changed' WHERE id='b'")
+                db.commit()
+            self.assertNotEqual(upgrade.content_snapshot(path), expected)
+            missing = Path(root) / "missing.db"
+            with self.assertRaises(sqlite3.OperationalError):
+                upgrade.content_snapshot(missing)
+            self.assertFalse(missing.exists())
+
     def test_count_tracks_candidate_history_without_a_fixed_total(self):
         prior = [("001", "identity", "a")]
         current = prior + [("002", "posts", "b"), ("003", "status", "c")]

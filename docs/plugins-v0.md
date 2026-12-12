@@ -26,3 +26,17 @@ activation, live editor guards, retained content and guarded rollback.
 `pwsh -File scripts/smoke-auth.ps1 -Plugins -Users` uses a disposable database
 and compiled server to prove session/CSRF and role restrictions, enable/disable,
 published-page retention and restart persistence. It never uses the local CMS database.
+
+## Upgrade Rehearsal
+
+`python -B scripts/smoke-schema-upgrade.py PRIOR_PACKAGE CANDIDATE_PACKAGE --plugins-upgrade`
+starts with a fresh extracted 0.0.9 Pilot 1 package and a development candidate.
+It seeds published content, an independent private Bricktory draft and media,
+then rehearses the backup migration into new files. Exactly migration 028 must
+be pending, and all existing CMS table contents must remain unchanged.
+The test verifies environment-flag fallback, persisted choices overriding that
+flag after restart, private draft retention and backup/restore of activation.
+The source database, media, configuration and pre-upgrade archive are hashed
+and must remain unchanged. CI pins both published platform archive checksums.
+This development-schema rehearsal is not approval to publish a replacement
+0.0.9 package or proof of compatibility with a not-yet-selected release version.

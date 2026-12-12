@@ -92,8 +92,10 @@ def maintenance(package, *args, capture=False):
 
 
 @contextmanager
-def server(package, port=3940):
+def server(package, port=3940, bricktory=False):
     env = {"PATH": os.environ["PATH"], "AXONYX_HOST": "127.0.0.1", "AXONYX_PORT": str(port)}
+    if bricktory:
+        env["LEGURA_BRICKTORY"] = "1"
     if "SystemRoot" in os.environ:
         env["SystemRoot"] = os.environ["SystemRoot"]
     with subprocess.Popen(

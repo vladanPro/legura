@@ -239,6 +239,17 @@ jobs:
           mkdir "$prior_root/package"
           tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
           python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux" --bricktory-upgrade
+      - name: Rehearse plugin activation upgrade from Linux 0.0.9 Pilot 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prior_archive=legura-0.0.9-x86_64-unknown-linux-gnu.tar.gz
+          prior_root="$RUNNER_TEMP/legura-plugins-prior-linux"
+          gh release download v0.0.9-pilot.1 --repo "$GITHUB_REPOSITORY" --pattern "$prior_archive" --dir "$prior_root"
+          printf '%s  %s\n' 'ef2d10171c9c21651b68412b4722591bd7724c2330ccee77ecde6a59eed3ab0c' "$prior_root/$prior_archive" | sha256sum --check -
+          mkdir "$prior_root/package"
+          tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
+          python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux" --plugins-upgrade
       - name: Install the archive on Linux without a toolchain
         run: |
           docker build -t legura-clean-linux - <<'DOCKERFILE'
@@ -335,6 +346,22 @@ jobs:
           Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
           python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --bricktory-upgrade
           if ($LASTEXITCODE -ne 0) { throw 'Windows Bricktory upgrade rehearsal failed' }
+      - name: Rehearse plugin activation upgrade from Windows 0.0.9 Pilot 1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $priorRoot = Join-Path $env:RUNNER_TEMP 'legura-plugins-prior-windows'
+          $candidate = Join-Path $env:RUNNER_TEMP 'legura-extracted-candidate-windows'
+          $priorArchive = 'legura-0.0.9-x86_64-pc-windows-msvc.zip'
+          gh release download v0.0.9-pilot.1 --repo $env:GITHUB_REPOSITORY --pattern $priorArchive --dir $priorRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Published Windows 0.0.9 Pilot 1 download failed' }
+          $priorZip = Join-Path $priorRoot $priorArchive
+          if ((Get-FileHash -LiteralPath $priorZip -Algorithm SHA256).Hash -ne '016b80876ed1770432fc03b21370e932988ebbbd924774ae6702c485b9c5e7c6') { throw 'Published Windows 0.0.9 Pilot 1 digest changed' }
+          $prior = Join-Path $priorRoot 'package'
+          Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
+          python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --plugins-upgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Windows plugin activation upgrade rehearsal failed' }
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         with:
