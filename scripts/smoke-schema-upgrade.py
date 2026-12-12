@@ -48,6 +48,71 @@ def pending_migrations(prior, current):
     return pending
 
 
+def content_snapshot(path):
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
+        tables = db.execute(
+            "SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 'legura_*' "
+            "AND name != 'legura_plugins' ORDER BY name"
+        ).fetchall()
+        return {
+            name: sorted(db.execute('SELECT * FROM "' + name.replace('"', '""') + '"').fetchall(), key=repr)
+            for (name,) in tables
+        }
+
+
+def seed_plugin_content(package, port):
+    with fixture.server(package, port, bricktory=True):
+        admin = login()
+        _, headers = admin.action("/admin/pages/new", "CreatePage", fields={
+            "title": "Plugin upgrade", "slug": "plugin-upgrade", "editor": "bricktory",
+        })
+        route = headers["Location"]
+        assert re.fullmatch(r"/admin/bricktory/[0-9a-f-]{36}", route), route
+        page_id = route.rsplit("/", 1)[1]
+        published = '{"version":1,"blocks":[{"kind":"text","text":"Plugin public layout"}]}'
+        draft = '{"version":1,"blocks":[{"kind":"text","text":"Private plugin draft"}]}'
+        admin.action(route, "SaveBricktoryDraft", fields={"id": page_id, "document": published})
+        admin.action(route, "PublishBricktoryLayout", fields={"id": page_id, "expected_document": published})
+        admin.action(route, "SaveBricktoryDraft", fields={"id": page_id, "document": draft})
+        public, _ = fixture.Client().request("/pages/plugin-upgrade", 200)
+        assert b"Plugin public layout" in public and b"Private plugin draft" not in public
+        return page_id
+
+
+def verify_plugin_upgrade(candidate, database, port, page_id, image_url, image_bytes):
+    route = f"/admin/bricktory/{page_id}"
+
+    def verify_public(editor_enabled):
+        guest = fixture.Client()
+        public, _ = guest.request("/pages/plugin-upgrade", 200)
+        assert b"Plugin public layout" in public and b"Private plugin draft" not in public
+        assert fixture.verify_public(image_url) == image_bytes
+        guest.request(route, 403 if editor_enabled else 404)
+
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
+        assert db.execute("SELECT COUNT(*) FROM legura_plugins").fetchone() == (0,)
+    with fixture.server(candidate, port):
+        admin = login()
+        admin.request(route, 404)
+        verify_public(False)
+    with fixture.server(candidate, port, bricktory=True):
+        admin = login()
+        editor, _ = admin.request(route, 200)
+        assert b"Private plugin draft" in editor
+        verify_public(True)
+        admin.action("/admin/plugins", "SetPluginEnabled", fields={"plugin": "bricktory", "enabled": "false"})
+        admin.request(route, 404)
+    with fixture.server(candidate, port, bricktory=True):
+        admin = login()
+        admin.request(route, 404)
+        verify_public(False)
+        admin.action("/admin/plugins", "SetPluginEnabled", fields={"plugin": "bricktory", "enabled": "true"})
+    with fixture.server(candidate, port):
+        editor, _ = login().request(route, 200)
+        assert b"Private plugin draft" in editor
+        verify_public(True)
+
+
 def seed_prior(package, port, blank_starter=False):
     data = package / "data"
     media = data / "media"
@@ -480,7 +545,7 @@ def verify_customize_upgrade(candidate, database, image_id, image_url, image, po
 
 
 def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False,
-             starter_upgrade=False, customize_upgrade=False, bricktory_upgrade=False):
+             starter_upgrade=False, customize_upgrade=False, bricktory_upgrade=False, plugins_upgrade=False):
     if prior_package == candidate_package:
         raise ValueError("Use separate prior and candidate packages")
     prior = root / "prior"
@@ -502,12 +567,16 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.7"
     if bricktory_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.8"
+    if plugins_upgrade:
+        assert json.loads((prior / "package.json").read_text())["version"] == "0.0.9"
     if starter_upgrade or customize_upgrade or bricktory_upgrade:
         assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.9"
 
     database, media, image_id, image_url = seed_prior(
         prior, port, blank_starter=customize_upgrade or bricktory_upgrade,
     )
+    plugin_page = seed_plugin_content(prior, port) if plugins_upgrade else None
+    prior_content = content_snapshot(database) if plugins_upgrade else None
     if starter_upgrade or customize_upgrade or bricktory_upgrade:
         with fixture.server(prior, port):
             admin = login()
@@ -548,6 +617,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [*CUSTOMIZE_MIGRATIONS, *LATER_MIGRATIONS], "Unexpected Customize migration history"
     if bricktory_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == LATER_MIGRATIONS, "Unexpected Bricktory migration history"
+    if plugins_upgrade:
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == [
+            ("20261212000000_028", "plugins"),
+        ], "Plugin upgrade must apply only the plugin settings migration"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -565,6 +638,23 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     assert settings(candidate / ".env")["AX_SECRET_SESSION_KEY"] != settings(prior / ".env")["AX_SECRET_SESSION_KEY"]
     restored_image = recovery / "media" / "local-media" / image_id
     assert hashes([restored_image])[0] == before[1], "Migrated archive changed image bytes"
+
+    if plugins_upgrade:
+        recovered_db = recovery / "database.sqlite"
+        assert content_snapshot(recovered_db) == prior_content, "Plugin migration changed existing CMS content"
+        verify_plugin_upgrade(candidate, recovered_db, port, plugin_page, image_url, restored_image.read_bytes())
+        assert content_snapshot(recovered_db) == prior_content, "Plugin activation changed existing CMS content"
+        after = root / "after-plugins.legura"
+        fixture.maintenance(candidate, "archive-backup", recovered_db, "local-media", recovery / "media" / "local-media", after)
+        fixture.maintenance(candidate, "archive-verify", after)
+        restored = root / "plugins-restored"
+        fixture.maintenance(candidate, "archive-restore", after, restored)
+        fixture.maintenance(candidate, "archive-check-recovery", after, restored)
+        assert content_snapshot(restored / "database.sqlite") == prior_content
+        with closing(sqlite3.connect(f"{(restored / 'database.sqlite').as_uri()}?mode=ro", uri=True)) as db:
+            assert db.execute("SELECT id,enabled FROM legura_plugins").fetchall() == [("bricktory", 1)]
+        assert hashes(original) == before, "Plugin rehearsal changed the stopped source or backup"
+        return
 
     if runtime_refresh:
         verify_runtime_refresh(candidate, recovery / "database.sqlite", image_url, restored_image, port)
@@ -678,6 +768,7 @@ if __name__ == "__main__":
     mode.add_argument("--starter-upgrade", action="store_true", help="Upgrade 0.0.6 through the starter and Customize migrations")
     mode.add_argument("--customize-upgrade", action="store_true", help="Rehearse the Customize migrations from 0.0.7 Pilot 1")
     mode.add_argument("--bricktory-upgrade", action="store_true", help="Rehearse the Bricktory and menu migrations from 0.0.8 Pilot 1")
+    mode.add_argument("--plugins-upgrade", action="store_true", help="Rehearse plugin activation migration from 0.0.9 Pilot 1; not a release approval")
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
@@ -688,6 +779,7 @@ if __name__ == "__main__":
             args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), port,
             released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
             customize_upgrade=args.customize_upgrade, bricktory_upgrade=args.bricktory_upgrade,
+            plugins_upgrade=args.plugins_upgrade,
         )
     if args.runtime_refresh:
         print("Runtime refresh passed: no migrations, restored login/media, draft privacy and published metadata.")
@@ -697,5 +789,7 @@ if __name__ == "__main__":
         print("Customize upgrade passed: exact migrations, preserved site and backup, saved selections after restart, and safe fallbacks.")
     elif args.bricktory_upgrade:
         print("Bricktory upgrade passed: exact migrations, existing content and menus preserved, and no starter links seeded.")
+    elif args.plugins_upgrade:
+        print("Plugin upgrade passed: published 0.0.9 source, exact migration, retained content, flag fallback, restart overrides and backup recovery. Development rehearsal only.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")
