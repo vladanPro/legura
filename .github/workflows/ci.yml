@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  LEGURA_AXONYX_CLI_VERSION: "0.8.16"
+  LEGURA_AXONYX_CLI_VERSION: "0.8.17"
 
 concurrency:
   group: legura-pilot-${{ github.workflow }}-${{ github.ref }}
