@@ -1,0 +1,36 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { AdminPageHeader } from "@/components/AdminPageHeader"
+import { PluginDetails } from "@/components/PluginDetails"
+import { Card } from "@axonyx/ui/foundry/Card"
+import { Badge } from "@axonyx/ui/foundry/Badge"
+
+page PluginDetail() {
+  data showBricktory: Bool = loadBricktoryEnabled()
+  data plugin: PluginEntry = loadPluginDetail(params.id)
+  return ASX {
+    <AdminFrame section="plugins" showBricktory={showBricktory}>
+      <AdminPageHeader title={plugin.title} description="Built-in Legura plugin">
+        <a class="ax-button" data-variant="secondary" href="/admin/plugins">Back to Plugins</a>
+      </AdminPageHeader>
+      <Card title="About this plugin">
+        <If when={plugin.enabled}>
+          <Badge variant="outline">Active</Badge>
+          <Else>
+            <Badge variant="outline">Inactive</Badge>
+          </Else>
+        </If>
+        <PluginDetails
+          title={plugin.title}
+          description={plugin.description}
+          details={plugin.details}
+          permissions={plugin.permissions}
+          preview={plugin.preview}
+          previewAlt={plugin.preview_alt}
+        />
+        <If when={plugin.enabled}>
+          <a class="ax-button" href={plugin.workspace}>Open workspace</a>
+        </If>
+      </Card>
+    </AdminFrame>
+  }
+}

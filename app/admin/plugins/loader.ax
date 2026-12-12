@@ -5,6 +5,20 @@ export type PluginEntry {
   workspace: String
   enabled: Bool
   action_label: String
+  details: String
+  permissions: String
+  preview: String
+  preview_alt: String
+}
+
+export query loadPluginDetail(id: String) -> PluginEntry {
+  require Auth.subject else forbidden()
+  data administrator = db.legura_users.where({ id: Auth.subject }).first()
+  require administrator else forbidden()
+  require administrator["role"] == "admin" else forbidden()
+  data plugin = Native.call("legura.plugins.detail", input.id)
+  require plugin else notFound()
+  return plugin
 }
 
 export type PluginSettings {

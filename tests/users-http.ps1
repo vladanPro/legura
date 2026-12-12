@@ -61,6 +61,7 @@ foreach ($account in @(
   if ($account.Role -eq "editor") { $editorCookie = $memberCookie }
   Invoke-Request -Path "/admin/categories" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
   Invoke-Request -Path "/admin/plugins" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
+  Invoke-Request -Path "/admin/plugins/bricktory" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
   Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fplugins&name=SetPluginEnabled" -Method POST -Body "plugin=bricktory&enabled=true" -Headers (Get-Proof -Cookie $memberCookie) -Status 403 | Out-Null
   Invoke-Request -Path "/admin/categories/missing" -Headers @{ Cookie = $memberCookie } -Status 403 | Out-Null
   Invoke-Request -Path "/__axonyx/action?path=%2Fadmin%2Fcategories&name=CreateCategory" -Method POST -Body "name=Denied&slug=denied" -Headers (Get-Proof -Cookie $memberCookie) -Status 403 | Out-Null

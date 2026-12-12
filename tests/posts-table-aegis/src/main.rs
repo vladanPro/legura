@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 mod categories;
+mod plugins;
 mod profile;
 mod users;
 
@@ -286,6 +287,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &profile_context,
         )?;
         categories::check_categories(&mut page, mode, &output, &profile_context)?;
+        plugins::check_plugins(&mut page, &base_url, javascript, &output)?;
         page.try_goto(&admin_url)?;
         page.try_click("form[action*='name=SignOut'] button[type='submit']")?;
         wait_for_url(&page, &login_url)?;
