@@ -53,7 +53,7 @@ def content_snapshot(path):
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
         tables = db.execute(
             "SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 'legura_*' "
-            "AND name != 'legura_plugins' ORDER BY name"
+            "AND name NOT IN ('legura_plugins','legura_post_seo','legura_page_seo') ORDER BY name"
         ).fetchall()
         return {
             name: sorted(db.execute('SELECT * FROM "' + name.replace('"', '""') + '"').fetchall(), key=repr)
@@ -495,6 +495,7 @@ LATER_MIGRATIONS = [
     ("20261206010000_026", "bricktory_publications"),
     ("20261206020000_027", "blank_home_menu"),
     ("20261212000000_028", "plugins"),
+    ("20261213000000_029", "spark_seo"),
 ]
 
 
@@ -571,7 +572,7 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if plugins_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.9"
     if starter_upgrade or customize_upgrade or bricktory_upgrade or plugins_upgrade:
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.10"
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.11"
 
     database, media, image_id, image_url = seed_prior(
         prior, port, blank_starter=customize_upgrade or bricktory_upgrade,
@@ -621,7 +622,8 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if plugins_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261212000000_028", "plugins"),
-        ], "Plugin upgrade must apply only the plugin settings migration"
+            ("20261213000000_029", "spark_seo"),
+        ], "Plugin upgrade must apply only the plugin and Spark settings migrations"
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -649,6 +651,9 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
 
     if plugins_upgrade:
         recovered_db = recovery / "database.sqlite"
+        with closing(sqlite3.connect(f"{recovered_db.as_uri()}?mode=ro", uri=True)) as db:
+            assert db.execute("SELECT count(*) FROM legura_post_seo").fetchone() == (0,)
+            assert db.execute("SELECT count(*) FROM legura_page_seo").fetchone() == (0,)
         assert content_snapshot(recovered_db) == prior_content, "Plugin migration changed existing CMS content"
         verify_plugin_upgrade(candidate, recovered_db, port, plugin_page, image_url, restored_image.read_bytes())
         assert content_snapshot(recovered_db) == prior_content, "Plugin activation changed existing CMS content"
@@ -798,6 +803,6 @@ if __name__ == "__main__":
     elif args.bricktory_upgrade:
         print("Bricktory upgrade passed: exact migrations, existing content and menus preserved, and no starter links seeded.")
     elif args.plugins_upgrade:
-        print("Plugin upgrade passed: published 0.0.9 to 0.0.10, exact migration, retained content, restart overrides, backup recovery and old-reader refusal. Candidate rehearsal only; no publication or service switch authorized.")
+        print("Plugin upgrade passed: published 0.0.9 to 0.0.11, exact migrations, retained content, restart overrides, backup recovery and old-reader refusal. Candidate rehearsal only; no publication or service switch authorized.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")

@@ -12,7 +12,8 @@ page PublicSitePage() {
   return ASX {
     <Head>
       <Link rel="icon" href={identity.icon} />
-      <Title>{entry.title + " | " + identity.title}</Title>
+      <Title>{entry.seo_title}</Title>
+      <Meta name="robots" content={entry.robots} />
       <Meta name="description" content={entry.description} />
       <Link rel="canonical" href={entry.canonical} />
     </Head>
