@@ -199,6 +199,9 @@ return {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let endpoint = std::env::var("AEGIS_WEBDRIVER_URL")?;
     let base_url = std::env::args().nth(1).ok_or("expected fixture URL")?;
+    let fixture = std::env::args_os()
+        .nth(2)
+        .ok_or("expected fixture directory")?;
     let port = base_url
         .strip_prefix("http://127.0.0.1:")
         .ok_or("expected a local IPv4 HTTP fixture")?;
@@ -289,7 +292,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         categories::check_categories(&mut page, mode, &output, &profile_context)?;
         plugins::check_plugins(&mut page, &base_url, javascript, &output)?;
-        spark::check_spark(&page, mode, &output, &profile_context)?;
+        let image = Path::new(&fixture).join(format!("spark-{mode}.png"));
+        spark::check_spark(&page, mode, &output, &profile_context, &image)?;
         page.try_goto(&admin_url)?;
         page.try_click("form[action*='name=SignOut'] button[type='submit']")?;
         wait_for_url(&page, &login_url)?;

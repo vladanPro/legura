@@ -14,7 +14,7 @@ page PostImagePicker() {
       <AdminPageHeader title="Featured image" description={post.title}>
         <a href={"/admin/posts/" + post.id + "/edit"}>Back to post</a>
       </AdminPageHeader>
-      <p class="legura-preview-notice">Image settings are saved separately from content. Previews remain private; public post images are not enabled yet.</p>
+      <p class="legura-preview-notice">Image settings are saved separately from content. Library previews stay private. The selected image is public only while this post is published.</p>
       <If when={post.image_id != ""}>
         <Card title="Current image">
           <img
