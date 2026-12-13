@@ -77,6 +77,8 @@ Verification commands:
 cargo test --locked --lib
 cargo clippy --locked --lib -- -D warnings
 pwsh -File scripts/smoke-auth.ps1 -Plugins -Users -Posts -Theme -BackupRestore -ToolPath PATH_TO_CLI_0_8_18
+# Start a matching local WebDriver and configure AEGIS_WEBDRIVER_URL first.
+pwsh -File scripts/smoke-auth.ps1 -PostsTableAegis -ToolPath PATH_TO_CLI_0_8_18
 ```
 
 Library tests cover authority, activation changes, target lookup, validation,
@@ -85,6 +87,17 @@ loss-refusing rollback. The compiled HTTP smoke exercises native settings forms,
 CSRF rejection, escaped head output, native 422 retention, disable/re-enable and
 restart. It runs against disposable databases, not the operator installation.
 Passing source tests does not substitute for both native archive upgrade gates.
+
+The Rust/Aegis browser suite also exercises Spark with page JavaScript enabled
+and disabled. It saves the site address and SEO choices through real forms,
+checks server validation and retained input, and verifies the mobile form at
+320/390 px. A separate anonymous browser checks draft and admin denial, escaped
+sharing fields after publishing, query-free canonical URLs, live noindex sitemap
+membership, deactivation fallback and retained choices after reactivation.
+Unpublishing removes the public post and its sitemap entry. WebDriver DOM
+inspection is test instrumentation, not application-side JavaScript. This suite
+passed locally in Edge using registry CLI 0.8.18/runtime 0.9.4; Chrome remains the
+existing CI browser. No new Node dependency is introduced.
 
 ## Extension points proven so far
 
@@ -100,8 +113,10 @@ demonstrates the shared contract.
 
 ## Next integration gates
 
-1. Extend browser JS/no-JS and cross-version native archive acceptance, including
-   actual upgrade from published 0.0.10 and backup/recovery of saved Spark settings.
+1. Extend cross-version native archive acceptance, including actual upgrade from
+   published 0.0.10 and backup/recovery of saved Spark settings. The Aegis browser
+   proof above covers source-built post forms; equivalent page-editor and public
+   featured-image browser coverage remain separate follow-ups.
 2. Add deliberate homepage and social image override behavior only after the
    current post/page paths have passed their complete release gates.
 
