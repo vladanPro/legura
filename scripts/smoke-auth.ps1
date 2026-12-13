@@ -163,6 +163,8 @@ try {
     $configPath = Join-Path $fixture "Axonyx.toml"
     $config = [IO.File]::ReadAllText($configPath)
     if (!$config.Contains('max_body_bytes = "64kb"')) { throw "Media proof requires the product's 64 KiB default" }
+  }
+  if ($Media -or $PostsTableAegis) {
     $mediaRoot = Join-Path $fixture "private-media"
     New-Item -ItemType Directory -Path $mediaRoot | Out-Null
   }
@@ -243,12 +245,12 @@ try {
   $env:AX_SECRET_SESSION_COOKIE_SECURE = "false"
   $env:AXONYX_HOST = "127.0.0.1"
   $env:AXONYX_PORT = "$Port"
-  if ($Media) {
+  if ($Media -or $PostsTableAegis) {
     $env:AX_SECRET_MEDIA_DRIVER = 'local'
     $env:AX_SECRET_MEDIA_ROOT = $mediaRoot
     $env:AX_SECRET_MEDIA_STORE_ID = 'local-media'
-    $env:CARGO_TARGET_DIR = Join-Path $fixture 'target'
   }
+  if ($Media) { $env:CARGO_TARGET_DIR = Join-Path $fixture 'target' }
   Invoke-Ax -Arguments @("db", "migrate")
   Invoke-Ax -Arguments @("db", "pull")
   if ($RefreshSchema) {
@@ -423,12 +425,14 @@ try {
     $create = "/__axonyx/action?path=%2Fadmin%2Fposts%2Fnew&name=CreatePost"
     $post = "title=Aegis+table+draft&slug=aegis-table-draft&body=Fixture+body&status=draft"
     Invoke-Request -Path $create -Method POST -Body $post -Headers $sessionProof -Status 303 | Out-Null
+    & $python.Source -c 'import pathlib,struct,sys,zlib; chunk=lambda k,b:struct.pack(">I",len(b))+k+b+struct.pack(">I",zlib.crc32(k+b)); root=pathlib.Path(sys.argv[1]); signature=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,6,0,0,0)); [(root/("spark-"+mode+".png")).write_bytes(signature+chunk(b"IDAT",zlib.compress(bytes([0,red,120,200,255])))+chunk(b"IEND",b"")) for mode,red in (("javascript",70),("native",150))]' $fixture
+    if ($LASTEXITCODE -ne 0) { throw "Cannot create isolated Spark image fixtures" }
     $previousEmail = $env:LEGURA_AEGIS_FIXTURE_EMAIL
     $previousPassword = $env:LEGURA_AEGIS_FIXTURE_PASSWORD
     try {
       $env:LEGURA_AEGIS_FIXTURE_EMAIL = $identity.email
       $env:LEGURA_AEGIS_FIXTURE_PASSWORD = $password
-      & cargo run --locked --manifest-path (Join-Path $root "tests/posts-table-aegis/Cargo.toml") -- $baseUrl
+      & cargo run --locked --manifest-path (Join-Path $root "tests/posts-table-aegis/Cargo.toml") -- $baseUrl $fixture
       if ($LASTEXITCODE -ne 0) { throw "Aegis browser acceptance failed" }
     } finally {
       $env:LEGURA_AEGIS_FIXTURE_EMAIL = $previousEmail

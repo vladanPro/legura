@@ -99,6 +99,17 @@ inspection is test instrumentation, not application-side JavaScript. This suite
 passed locally in Edge using registry CLI 0.8.18/runtime 0.9.4; Chrome remains the
 existing CI browser. No new Node dependency is introduced.
 
+Both modes also exercise the standalone page editor from draft creation through
+the Spark link and publication. The public heading and body remain unchanged,
+while sharing metadata and sitemap membership reflect the saved SEO settings.
+The featured-image flow uploads via the Media Library and selects through the
+post editor. The public image route is unavailable while the post is a draft,
+and the library URL remains private. After publication, an anonymous browser
+loads the image at the same absolute URL advertised by both sharing image tags.
+Removing the featured image clears those tags, restores the summary card and
+revokes the old public image URL. These checks verify Legura output, not previews
+cached by external platforms.
+
 ## Extension points proven so far
 
 - Built-in catalog: activation and details belong to the existing shared catalog.
@@ -113,7 +124,7 @@ demonstrates the shared contract.
 
 ## Next integration gates
 
-1. Run the Windows and Linux release CI upgrade gates. The local Windows
+1. The Windows and Linux native upgrade gates passed. The local Windows
    rehearsal passed using the checksum-verified published 0.0.10 archive and a
    native 0.0.11 development candidate. It applied only migration 029, retained
    existing content, media and Bricktory activation, and verified that Spark
@@ -122,12 +133,9 @@ demonstrates the shared contract.
    forms, public metadata, sitemap inclusion/exclusion and restart were verified;
    the old reader rejected the new backup and the source stayed unchanged.
    Reproduce with `python -B scripts/smoke-schema-upgrade.py PRIOR CANDIDATE --spark-upgrade`
-   using fresh, unpacked packages. Linux is covered by the configured gate but
-   was not run locally. This is not an operator upgrade or publication.
+   using fresh, unpacked packages. This is not an operator upgrade or publication.
 2. Add deliberate homepage and social image override behavior only after the
-   current post/page paths have passed their complete release gates. The Aegis
-   proof above covers source-built post forms; page-editor and featured-image
-   browser coverage remain separate follow-ups.
+   current post/page paths have passed their complete release gates.
 
 No operator installation is changed by these source tests.
 
