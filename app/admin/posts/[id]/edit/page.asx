@@ -6,6 +6,7 @@ page EditPost() {
   data showBricktory: Bool = loadBricktoryEnabled()
   data post: PostForEditor = loadEditablePost(params.id)
   data showAdmin: Bool = loadContentAdminControls()
+  data showSpark: Bool = loadSparkEnabled()
   return ASX {
     <Head>
       <Link
@@ -57,6 +58,12 @@ page EditPost() {
           <button type="submit" class="ax-button" data-variant="secondary">Move to Trash</button>
         </form>
       </Card>
+      <If when={showSpark}>
+        <Card title="Spark SEO">
+          <p>Save content changes before editing SEO settings.</p>
+          <a href={"/admin/seo/posts/" + post.id}>Edit SEO settings</a>
+        </Card>
+      </If>
       <Card title="Categories">
         <p>Save content changes before choosing categories. Category changes are saved separately.</p>
         <a

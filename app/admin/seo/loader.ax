@@ -1,0 +1,33 @@
+export type SparkValues {
+  title: String
+  description: String
+  noindex: Bool
+}
+
+export type SparkSettings {
+  authorized: Bool
+  available: Bool
+  found: Bool
+  valid: Bool
+  values: SparkValues
+}
+
+export query loadSparkEnabled() -> Bool {
+  require Auth.subject else forbidden()
+  data actor = db.legura_users.where({ id: Auth.subject, status: "active" }).first()
+  require actor else forbidden()
+  data allowed = Native.call("legura.auth.allows", { role: actor["role"], capability: "manage_content" })
+  require allowed else forbidden()
+  data enabled = Native.call("legura.spark.enabled", null)
+  return enabled
+}
+
+export query loadSparkSettings(collection: String, id: String) -> SparkSettings {
+  require Auth.subject else forbidden()
+  require input.collection == "posts" || input.collection == "pages" else notFound()
+  data settings = Native.call("legura.spark.load", { actor_id: Auth.subject, collection: input.collection, content_id: input.id })
+  require settings.authorized else forbidden()
+  require settings.available else notFound()
+  require settings.found else notFound()
+  return settings
+}

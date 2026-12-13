@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Empty overrides inherit the content title and plain-text excerpt.
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SeoOptions {
     pub title: String,
@@ -97,8 +97,7 @@ pub fn resolve(
 }
 
 /// Read current publication state in one statement, never an editor draft list.
-/// No HTTP endpoint is registered in this foundation. Stored noindex exclusions
-/// must be added here when per-content SEO persistence is introduced.
+/// No HTTP endpoint is registered here. The host owns activation and transport.
 pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
     const MAX_CONTENT_URLS: usize = 49_999;
     anyhow::ensure!(
@@ -112,9 +111,11 @@ pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     append_url(&mut xml, root.as_str());
     let mut statement = db.prepare(
-        "SELECT 'posts' AS collection, slug FROM legura_posts WHERE status='published' AND trashed=0
+        "SELECT 'posts' AS collection, slug FROM legura_posts p WHERE status='published' AND trashed=0
+         AND NOT EXISTS (SELECT 1 FROM legura_post_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
          UNION ALL
-         SELECT 'pages', slug FROM legura_pages WHERE status='published' AND trashed=0
+         SELECT 'pages', slug FROM legura_pages p WHERE status='published' AND trashed=0
+         AND NOT EXISTS (SELECT 1 FROM legura_page_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
          ORDER BY collection, slug LIMIT 50000",
     )?;
     let rows = statement.query_map([], |row| {

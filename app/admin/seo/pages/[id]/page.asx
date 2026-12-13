@@ -1,0 +1,32 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { SparkSeoFields } from "@/components/SparkSeoFields"
+import { Card } from "@axonyx/ui/foundry/Card"
+
+page PageSeo() {
+  data seo: SparkSettings = loadSparkSettings("pages", params.id)
+  data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
+  return ASX {
+    <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
+      <Card title="Spark SEO: page">
+        <p>SEO settings are saved separately. Changes apply immediately if this page is already published.</p>
+        <form
+          method="post"
+          action={action SaveSparkSettings}
+          class="legura-form"
+          data-ax-retain-fields="title,description,noindex"
+        >
+          <input type="hidden" name="collection" value="pages" />
+          <input type="hidden" name="id" value={params.id} />
+          <SparkSeoFields
+            title={seo.values.title}
+            description={seo.values.description}
+            noindex={seo.values.noindex}
+          />
+          <button type="submit" class="ax-button" data-variant="primary">Save SEO settings</button>
+          <a href={"/admin/pages/" + params.id + "/edit"}>Back to page</a>
+        </form>
+      </Card>
+    </AdminFrame>
+  }
+}

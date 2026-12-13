@@ -1,0 +1,57 @@
+import { Field } from "@axonyx/ui/foundry/Field"
+import { FieldLabel } from "@axonyx/ui/foundry/FieldLabel"
+import { Input } from "@axonyx/ui/foundry/Input"
+import { Select } from "@axonyx/ui/foundry/Select"
+
+component SparkSeoFields(title = "", description = "", noindex = false) {
+  return ASX {
+    <Field htmlFor="seo-title">
+      <FieldLabel htmlFor="seo-title">SEO title</FieldLabel>
+      <Input
+        id="seo-title"
+        name="title"
+        value={title}
+        maxlength="160"
+        describedBy="seo-title-hint seo-title-error"
+      />
+      <p id="seo-title-hint" class="legura-hint">Optional. Leave blank to use the content title and site name.</p>
+      <p
+        id="seo-title-error"
+        class="ax-field__error"
+        data-ax-field-error="title"
+        aria-live="polite"
+      ></p>
+    </Field>
+    <Field htmlFor="seo-description">
+      <FieldLabel htmlFor="seo-description">SEO description</FieldLabel>
+      <Input
+        id="seo-description"
+        name="description"
+        value={description}
+        maxlength="320"
+        describedBy="seo-description-hint seo-description-error"
+      />
+      <p id="seo-description-hint" class="legura-hint">Optional. Leave blank to use an excerpt from the content. Search engines may choose different text.</p>
+      <p
+        id="seo-description-error"
+        class="ax-field__error"
+        data-ax-field-error="description"
+        aria-live="polite"
+      ></p>
+    </Field>
+    <Field htmlFor="seo-noindex">
+      <FieldLabel htmlFor="seo-noindex">Search indexing</FieldLabel>
+      <Select id="seo-noindex" name="noindex" describedBy="seo-index-hint seo-index-error">
+        <option value="0" selected={!noindex}>Allow indexing</option>
+        <option value="1" selected={noindex}>Ask search engines not to index</option>
+      </Select>
+      <p id="seo-index-hint" class="legura-hint">This does not hide published content. Use Draft to keep content private.</p>
+      <p
+        id="seo-index-error"
+        class="ax-field__error"
+        data-ax-field-error="noindex"
+        aria-live="polite"
+      ></p>
+    </Field>
+  }
+}

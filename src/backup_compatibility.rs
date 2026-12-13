@@ -34,6 +34,20 @@ pub fn reader_accepts_producer(reader: &str, producer: &str) -> bool {
                         | "0.0.9"
                 )
         )
+        || (reader == "0.0.11"
+            && matches!(
+                producer,
+                "0.0.1"
+                    | "0.0.2"
+                    | "0.0.3"
+                    | "0.0.4"
+                    | "0.0.5"
+                    | "0.0.6"
+                    | "0.0.7"
+                    | "0.0.8"
+                    | "0.0.9"
+                    | "0.0.10"
+            ))
 }
 
 pub fn current_reader_accepts(producer: &str) -> bool {
@@ -135,20 +149,34 @@ mod tests {
 
     #[test]
     fn plugins_release_accepts_known_backups_but_not_future_or_prerelease_producers() {
-        assert_eq!(env!("CARGO_PKG_VERSION"), "0.0.10");
         for producer in [
             "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
             "0.0.10",
         ] {
-            assert!(current_reader_accepts(producer), "{producer}");
+            assert!(reader_accepts_producer("0.0.10", producer), "{producer}");
         }
         for producer in ["0.0.0", "0.0.11", "0.0.10-dev", "0.0.9-pilot.1", ""] {
-            assert!(!current_reader_accepts(producer), "{producer}");
+            assert!(!reader_accepts_producer("0.0.10", producer), "{producer}");
         }
         for reader in [
             "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
         ] {
             assert!(!reader_accepts_producer(reader, "0.0.10"), "{reader}");
         }
+    }
+
+    #[test]
+    fn spark_reader_accepts_known_history_but_old_readers_reject_new_backups() {
+        assert_eq!(env!("CARGO_PKG_VERSION"), "0.0.11");
+        for producer in [
+            "0.0.1", "0.0.2", "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
+            "0.0.10", "0.0.11",
+        ] {
+            assert!(current_reader_accepts(producer));
+        }
+        for producer in ["0.0.0", "0.0.12", "0.0.11-dev", "0.0.10-pilot.1", ""] {
+            assert!(!current_reader_accepts(producer));
+        }
+        assert!(!reader_accepts_producer("0.0.10", "0.0.11"));
     }
 }

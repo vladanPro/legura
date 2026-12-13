@@ -1,0 +1,11 @@
+action SaveSparkSettings(collection: String, id: String, title: String = "", description: String = "", noindex: Int = 0) {
+  require Auth.subject else forbidden()
+  require input.collection == "posts" || input.collection == "pages" else notFound()
+  require input.noindex == 0 || input.noindex == 1 else invalid({ noindex: "Choose an indexing preference." })
+  data saved = Native.call("legura.spark.save", { actor_id: Auth.subject, collection: input.collection, content_id: input.id, options: { title: input.title, description: input.description, noindex: input.noindex == 1 } })
+  require saved.authorized else forbidden()
+  require saved.available else notFound()
+  require saved.found else notFound()
+  require saved.valid else invalid(saved.errors)
+  return redirect(saved.location)
+}

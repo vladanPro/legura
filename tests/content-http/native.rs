@@ -2,6 +2,11 @@ use axonyx_runtime::native::{AxNativeError, AxNativeRegistry};
 use legura::content_preparation::{prepare_content_form, ContentFormInput};
 
 pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
+    legura::spark_settings::register(
+        registry,
+        &axonyx_runtime::backend::AxEnv::from_env(),
+        &std::env::current_dir().map_err(|_| AxNativeError::Rejected)?,
+    )?;
     legura::bricktory::register(
         registry,
         &axonyx_runtime::backend::AxEnv::new(),

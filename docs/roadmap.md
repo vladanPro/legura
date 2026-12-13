@@ -6,8 +6,10 @@ This is a scoped plan, not a completion percentage or promised release date.
 
 The agreed first-party SEO plugin is Spark SEO. Start with title/description
 overrides, canonical defaults, noindex, public sitemap and basic social metadata.
-The first slice is a tested Rust domain foundation only; storage, activation,
-editor forms and HTTP output follow separate gates. See [Spark SEO V0](spark-seo-v0.md).
+The domain foundation is merged into dev. Development 0.0.11 adds activation,
+stored settings, editor forms and public title/description/noindex integration.
+Public sitemap delivery and social metadata follow separate gates.
+See [Spark SEO V0](spark-seo-v0.md) for verification and release boundaries.
 Keyword scoring, paid services and advanced SEO automation are not part of V0.
 
 Current development checkpoint: [0.0.10 Pilot 1 candidate](releases/0.0.10-pilot.1.md)

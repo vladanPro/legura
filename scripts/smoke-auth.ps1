@@ -384,6 +384,37 @@ try {
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
     $draft = Invoke-Request -Path "/admin/bricktory/$pageId" -Headers @{ Cookie = $cookie }
     if (!$draft.Body.Contains("Plugin published layout")) { throw "Re-enabling lost the saved draft" }
+    $seoPath = "/admin/seo/pages/$pageId"
+    $seoAction = "/__axonyx/action?path=$([Uri]::EscapeDataString($seoPath))&name=SaveSparkSettings"
+    Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $seoPath -Status 403 | Out-Null
+    $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
+    if (!$seoPage.Body.Contains('Save SEO settings') -or !$seoPage.Body.Contains('name="noindex"')) { throw 'Spark settings form is missing' }
+    $seoTitle = '<Spark> & "search"'
+    $seoBody = "collection=pages&id=$pageId&title=$([Uri]::EscapeDataString($seoTitle))&description=Spark+description&noindex=1"
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers @{ Cookie = $cookie; Origin = $baseUrl; Accept = 'text/html' } -Status 403 | Out-Null
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers $sessionProof -Status 303 | Out-Null
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    $seoHead = ($seoPublic.Body -split '</head>')[0]
+    $renderedTitle = [Net.WebUtility]::HtmlDecode([regex]::Match($seoHead, '<title>(.*?)</title>').Groups[1].Value)
+    if ($renderedTitle -ne $seoTitle -or !$seoHead.Contains('Spark description') -or !$seoHead.Contains('noindex, follow') -or ([regex]::Matches($seoHead, '<title>').Count -ne 1)) { throw 'Spark public head is missing, duplicated or incorrectly escaped' }
+    $invalidSeo = "collection=pages&id=$pageId&title=$('x' * 161)&description=Retained+input&noindex=0"
+    $invalidResponse = Invoke-Request -Path $seoAction -Method POST -Body $invalidSeo -Headers $sessionProof -Status 422
+    if (!$invalidResponse.Body.Contains('at most 160') -or !$invalidResponse.Body.Contains('Retained input')) { throw 'Spark native validation did not retain submitted values' }
+    Stop-Fixture
+    Start-Fixture
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    if (!$seoPublic.Body.Contains('Spark description')) { throw 'Spark settings did not survive restart' }
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=false" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers $sessionProof -Status 404 | Out-Null
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    if ($seoPublic.Body.Contains('Spark description') -or $seoPublic.Body.Contains('noindex, follow')) { throw 'Disabled Spark still overrides public metadata' }
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
+    if (!$seoPage.Body.Contains('Spark description')) { throw 'Re-enabling Spark lost saved settings' }
+    Write-Host 'Spark SEO HTTP passed: native form, CSRF, escaped public head, validation retention, disable fallback and restart persistence.'
     Write-Host "Built-in plugins HTTP passed: CSRF, live activation, route/action guards, publication retention and restart persistence."
   }
   if ($PostsTableAegis) {
