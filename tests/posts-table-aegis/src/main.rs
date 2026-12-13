@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 mod categories;
 mod plugins;
 mod profile;
+mod spark;
 mod users;
 
 const TABLE: &str = "[role='region'][aria-label='Scrollable posts table']";
@@ -288,6 +289,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         categories::check_categories(&mut page, mode, &output, &profile_context)?;
         plugins::check_plugins(&mut page, &base_url, javascript, &output)?;
+        spark::check_spark(&page, mode, &output, &profile_context)?;
         page.try_goto(&admin_url)?;
         page.try_click("form[action*='name=SignOut'] button[type='submit']")?;
         wait_for_url(&page, &login_url)?;
