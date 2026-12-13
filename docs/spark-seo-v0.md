@@ -45,16 +45,38 @@ Spark's robots directive, while retaining choices. Noindex is not privacy: draft
 publication guards remain mandatory. Standalone page fallback uses the published
 Bricktory excerpt, never its private editing document.
 
-The internal sitemap builder excludes stored noindex entries only while Spark
-is active. There is still no public sitemap HTTP route. Homepage-specific SEO,
-social metadata and image overrides are not included in this settings slice.
+Spark serves `GET /sitemap.xml` anonymously only while active. Configure the
+absolute **Site address** in Settings first; a missing or invalid address gives
+a fixed no-store 500, not guessed URLs based on the request Host. Inactive Spark
+returns 404. A read transaction spans activation, configuration and the current
+published/non-trashed/noindex projection. Responses are UTF-8 XML, inline,
+private/no-store and nosniff. They have an 8 MiB native body budget and at most
+50,000 URLs including the root; oversized output fails rather than truncating.
+Index splitting and additional sitemap kinds are later work.
+
+Public posts/pages also emit escaped Open Graph and Twitter card fields from
+the same resolved title, description and canonical URL. Tracking/query arguments
+never enter sharing URLs. Posts use article type; pages use website. Without an
+image they emit a summary card. Only a currently selected post-image URL returned
+by the existing verified public image presentation can become an absolute social
+image URL. Spark rechecks the association, rejects media-library/arbitrary URLs,
+and uses the configured address including any base path. The image endpoint
+continues to recheck publication on every read. Private drafts never acquire a
+public sharing page. Platforms can cache previous previews independently of us.
+
+Disabling removes Spark's sharing tags and sitemap endpoint without deleting
+settings. Homepage-specific SEO and custom social image overrides are not yet
+included. Runtime 0.9.4 supplies bounded XML responses through the complete Binary
+finalization/validation boundary; CLI 0.8.18 dispatches declared backend paths
+outside /api while preserving CSRF admission. Core remains 0.9.1 and no schema
+migration was added here. Runtime 0.9.3 alone is insufficient for compiled XML.
 
 Verification commands:
 
 ```sh
 cargo test --locked --lib
 cargo clippy --locked --lib -- -D warnings
-pwsh -File scripts/smoke-auth.ps1 -Plugins -Users -Posts -Theme -BackupRestore -ToolPath PATH_TO_CLI_0_8_17
+pwsh -File scripts/smoke-auth.ps1 -Plugins -Users -Posts -Theme -BackupRestore -ToolPath PATH_TO_CLI_0_8_18
 ```
 
 Library tests cover authority, activation changes, target lookup, validation,
@@ -78,18 +100,18 @@ demonstrates the shared contract.
 
 ## Next integration gates
 
-1. Add the public sitemap endpoint with explicit XML content type and tests.
-2. Add Open Graph title/description/canonical fallback. Reuse only the existing
-   public image authorization boundary; never expose private media-library URLs.
-3. Extend browser JS/no-JS and cross-version native archive acceptance, including
+1. Extend browser JS/no-JS and cross-version native archive acceptance, including
    actual upgrade from published 0.0.10 and backup/recovery of saved Spark settings.
+2. Add deliberate homepage and social image override behavior only after the
+   current post/page paths have passed their complete release gates.
 
 No operator installation is changed by these source tests.
 
 Tooling finding: [framework issue #474](https://github.com/vladanPro/axonyx-framework/issues/474)
 records a compiled direct `return Native.call(...)` code-generation defect in
 CLI 0.8.17. Spark uses the existing `data value = Native.call(...); return value`
-pattern. This is not a framework fix or a new published toolchain version.
+pattern. The separate direct-return defect remains open; the XML/routing patches
+do not address it.
 
 Social image overrides, canonical overrides, structured data, redirects, keyword
 scoring, AI suggestions, search-engine submission and marketplace are later work.

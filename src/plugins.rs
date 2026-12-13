@@ -29,7 +29,7 @@ const BUILTIN_PLUGINS: &[PluginDefinition] = &[PluginDefinition {
     title: "Spark SEO",
     description: "Set search titles, descriptions and indexing preferences for posts and pages.",
     workspace: "/admin/seo",
-    details: "Save an optional SEO title and description on an existing post or page. Blank fields inherit the content defaults. Noindex asks search engines not to index a published page; it does not make that page private. Public sitemap delivery and social previews are later steps.",
+    details: "Save an optional SEO title and description on an existing post or page. Blank fields inherit the content defaults. Spark adds social sharing metadata and serves /sitemap.xml when the public Site address is configured. Noindex excludes an item from the sitemap and asks search engines not to index it; it does not make that page private.",
     permissions: "Administrators activate Spark. Active Administrators and Editors can edit SEO settings for content. Subscribers cannot read or change these settings.",
     preview: "",
     preview_alt: "",

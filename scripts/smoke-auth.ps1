@@ -385,6 +385,7 @@ try {
     $draft = Invoke-Request -Path "/admin/bricktory/$pageId" -Headers @{ Cookie = $cookie }
     if (!$draft.Body.Contains("Plugin published layout")) { throw "Re-enabling lost the saved draft" }
     $seoPath = "/admin/seo/pages/$pageId"
+    Invoke-Request -Path '/sitemap.xml' -Status 404 | Out-Null
     $seoAction = "/__axonyx/action?path=$([Uri]::EscapeDataString($seoPath))&name=SaveSparkSettings"
     Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
@@ -414,6 +415,7 @@ try {
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
     $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
     if (!$seoPage.Body.Contains('Spark description')) { throw 'Re-enabling Spark lost saved settings' }
+    . (Join-Path $root 'tests/spark-sharing-http.ps1')
     Write-Host 'Spark SEO HTTP passed: native form, CSRF, escaped public head, validation retention, disable fallback and restart persistence.'
     Write-Host "Built-in plugins HTTP passed: CSRF, live activation, route/action guards, publication retention and restart persistence."
   }

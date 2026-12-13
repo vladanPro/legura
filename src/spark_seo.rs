@@ -100,6 +100,7 @@ pub fn resolve(
 /// No HTTP endpoint is registered here. The host owns activation and transport.
 pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
     const MAX_CONTENT_URLS: usize = 49_999;
+    const MAX_XML_BYTES: usize = 8 * 1024 * 1024;
     anyhow::ensure!(
         !site_address.is_empty() && crate::general_settings::valid_address(site_address),
         "Configure an absolute public site address before generating a sitemap"
@@ -108,6 +109,10 @@ pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
     if !root.path().ends_with('/') {
         root.set_path(&format!("{}/", root.path()));
     }
+    anyhow::ensure!(
+        root.as_str().len() < 2048,
+        "Sitemap root URL exceeds the supported length"
+    );
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     append_url(&mut xml, root.as_str());
     let mut statement = db.prepare(
@@ -134,11 +139,19 @@ pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
         };
         let canonical = content_canonical(site_address, &collection, &slug)
             .ok_or_else(|| anyhow::anyhow!("Invalid published sitemap path"))?;
+        anyhow::ensure!(
+            canonical.len() < 2048,
+            "Sitemap content URL exceeds the supported length"
+        );
         append_url(&mut xml, &canonical);
+        anyhow::ensure!(
+            xml.len() + "</urlset>\n".len() <= MAX_XML_BYTES,
+            "Sitemap exceeds the native XML response limit"
+        );
     }
     xml.push_str("</urlset>\n");
     anyhow::ensure!(
-        xml.len() <= 50 * 1024 * 1024,
+        xml.len() <= MAX_XML_BYTES,
         "Sitemap exceeds the uncompressed size limit"
     );
     Ok(xml)
@@ -377,5 +390,20 @@ mod tests {
         let mut text = String::new();
         append_url(&mut text, "<&>\"'");
         assert_eq!(text, "  <url><loc>&lt;&amp;&gt;&quot;&apos;</loc></url>\n");
+    }
+
+    #[test]
+    fn sitemap_rejects_oversize_xml_and_overlong_urls_without_partial_output() {
+        let db = fixture();
+        assert!(sitemap(&db, &format!("https://example.test/{}", "x".repeat(2020))).is_err());
+        db.execute_batch(
+            "DELETE FROM legura_posts; DELETE FROM legura_pages;
+            WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<9000)
+            INSERT INTO legura_posts(id,title,slug,body,status)
+            SELECT 'p-'||n,'Post','post-'||n,'Body','published' FROM numbers;",
+        )
+        .unwrap();
+        let error = sitemap(&db, &format!("https://example.test/{}", "x".repeat(950))).unwrap_err();
+        assert!(error.to_string().contains("native XML response limit"));
     }
 }

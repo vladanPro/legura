@@ -16,8 +16,9 @@ be explicitly integrated. There is no runtime discovery or uploaded-code loader.
 Spark uses migration 029 without changing migration 028. Active Administrators
 and Editors may save its settings; only Administrators activate it. Disabling
 restores baseline public metadata without deleting choices. Spark has a preview
-placeholder until a real screenshot is captured. Public sitemap delivery and
-Open Graph remain later work.
+placeholder until a real screenshot is captured. The sitemap/sharing development
+slice adds current-state XML delivery and Open Graph/Twitter metadata through
+runtime 0.9.4 and CLI 0.8.18, without a new CMS schema. Native release/browser gates remain.
 
 Plugin cards show a real workspace screenshot captured with synthetic content,
 an Active/Inactive badge, and a Details link. With scripts, Details opens a
