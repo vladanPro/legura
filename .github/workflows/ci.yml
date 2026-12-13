@@ -250,6 +250,17 @@ jobs:
           mkdir "$prior_root/package"
           tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
           python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux" --plugins-upgrade
+      - name: Rehearse Spark upgrade and recovery from Linux 0.0.10 Pilot 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prior_archive=legura-0.0.10-x86_64-unknown-linux-gnu.tar.gz
+          prior_root="$RUNNER_TEMP/legura-spark-prior-linux"
+          gh release download v0.0.10-pilot.1 --repo "$GITHUB_REPOSITORY" --pattern "$prior_archive" --dir "$prior_root"
+          printf '%s  %s\n' 'cb2d046918930e4b4cf6fe7e66ec49f101852eea1c01d684179b3c8a8004508b' "$prior_root/$prior_archive" | sha256sum --check -
+          mkdir "$prior_root/package"
+          tar -xzf "$prior_root/$prior_archive" -C "$prior_root/package"
+          python -B ./scripts/smoke-schema-upgrade.py "$prior_root/package" "$RUNNER_TEMP/legura-extracted-candidate-linux" --spark-upgrade
       - name: Install the archive on Linux without a toolchain
         run: |
           docker build -t legura-clean-linux - <<'DOCKERFILE'
@@ -362,6 +373,22 @@ jobs:
           Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
           python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --plugins-upgrade
           if ($LASTEXITCODE -ne 0) { throw 'Windows plugin activation upgrade rehearsal failed' }
+      - name: Rehearse Spark upgrade and recovery from Windows 0.0.10 Pilot 1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $priorRoot = Join-Path $env:RUNNER_TEMP 'legura-spark-prior-windows'
+          $candidate = Join-Path $env:RUNNER_TEMP 'legura-extracted-candidate-windows'
+          $priorArchive = 'legura-0.0.10-x86_64-pc-windows-msvc.zip'
+          gh release download v0.0.10-pilot.1 --repo $env:GITHUB_REPOSITORY --pattern $priorArchive --dir $priorRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Published Windows 0.0.10 Pilot 1 download failed' }
+          $priorZip = Join-Path $priorRoot $priorArchive
+          if ((Get-FileHash -LiteralPath $priorZip -Algorithm SHA256).Hash -ne 'd6e4ce73d286c1e084b5076c6097e695e8aac3fbc9eb6bdcafcf9283a8ee9b2f') { throw 'Published Windows 0.0.10 Pilot 1 digest changed' }
+          $prior = Join-Path $priorRoot 'package'
+          Expand-Archive -LiteralPath $priorZip -DestinationPath $prior
+          python -B ./scripts/smoke-schema-upgrade.py $prior $candidate --spark-upgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Spark upgrade and recovery rehearsal failed' }
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         with:

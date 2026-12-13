@@ -113,12 +113,21 @@ demonstrates the shared contract.
 
 ## Next integration gates
 
-1. Extend cross-version native archive acceptance, including actual upgrade from
-   published 0.0.10 and backup/recovery of saved Spark settings. The Aegis browser
-   proof above covers source-built post forms; equivalent page-editor and public
-   featured-image browser coverage remain separate follow-ups.
+1. Run the Windows and Linux release CI upgrade gates. The local Windows
+   rehearsal passed using the checksum-verified published 0.0.10 archive and a
+   native 0.0.11 development candidate. It applied only migration 029, retained
+   existing content, media and Bricktory activation, and verified that Spark
+   started disabled. A live backup taken after saving post and page SEO settings
+   was restored into a separate installation with a new session key. Admin
+   forms, public metadata, sitemap inclusion/exclusion and restart were verified;
+   the old reader rejected the new backup and the source stayed unchanged.
+   Reproduce with `python -B scripts/smoke-schema-upgrade.py PRIOR CANDIDATE --spark-upgrade`
+   using fresh, unpacked packages. Linux is covered by the configured gate but
+   was not run locally. This is not an operator upgrade or publication.
 2. Add deliberate homepage and social image override behavior only after the
-   current post/page paths have passed their complete release gates.
+   current post/page paths have passed their complete release gates. The Aegis
+   proof above covers source-built post forms; page-editor and featured-image
+   browser coverage remain separate follow-ups.
 
 No operator installation is changed by these source tests.
 
