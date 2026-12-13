@@ -1,5 +1,8 @@
 //! Spark's content settings boundary: current authority and activation on every call.
 use crate::spark_seo::{resolve, SeoOptions};
+use axonyx_runtime::native_response::{
+    AxNativeBinaryResponse, AxNativeResponseError, MAX_NATIVE_BINARY_BYTES,
+};
 use axonyx_runtime::{
     backend::AxEnv,
     native::{AxNativeError, AxNativeRegistry},
@@ -162,6 +165,8 @@ struct PublicSelection {
     collection: Collection,
     slug: String,
     excerpt: String,
+    #[serde(default)]
+    image_src: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -170,6 +175,39 @@ struct Presentation {
     description: Option<String>,
     canonical: Option<String>,
     robots: Option<String>,
+    share_title: Option<String>,
+    share_description: Option<String>,
+    share_url: Option<String>,
+    share_type: Option<String>,
+    share_image: Option<String>,
+    share_card: Option<String>,
+}
+
+// The caller supplies the existing public-image grant's output, never a media
+// library URL or arbitrary user-provided image. Keep absolute URLs on site_address.
+fn share_image_url(address: &str, slug: &str, src: &str) -> Option<String> {
+    if address.is_empty() || !crate::general_settings::valid_address(address) {
+        return None;
+    }
+    let id = src.strip_prefix(&format!("/api/post-images/{slug}/"))?;
+    if id.len() != 64
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return None;
+    }
+    crate::public_metadata::content_canonical(
+        address,
+        &crate::public_metadata::Collection::Posts,
+        slug,
+    )?;
+    let mut url = url::Url::parse(address).ok()?;
+    url.path_segments_mut()
+        .ok()?
+        .pop_if_empty()
+        .extend(["api", "post-images", slug, id]);
+    Some(url.into())
 }
 
 fn presentation(db: &Connection, input: PublicSelection) -> anyhow::Result<Option<Presentation>> {
@@ -202,12 +240,70 @@ fn presentation(db: &Connection, input: PublicSelection) -> anyhow::Result<Optio
         Collection::Posts => crate::public_metadata::Collection::Posts,
         Collection::Pages => crate::public_metadata::Collection::Pages,
     };
+    let canonical = crate::public_metadata::content_canonical(&address, &collection, &input.slug);
+    let share_image = if active && matches!(input.collection, Collection::Posts) {
+        let candidate = share_image_url(&address, &input.slug, &input.image_src);
+        let selected = if candidate.is_some() {
+            db.prepare("SELECT 1 FROM legura_post_images WHERE post_id=?1 AND media_id=?2")?
+                .exists(params![
+                    id,
+                    input.image_src.rsplit('/').next().unwrap_or_default()
+                ])?
+        } else {
+            false
+        };
+        candidate.filter(|_| selected)
+    } else {
+        None
+    };
     Ok(Some(Presentation {
+        share_title: active.then(|| metadata.title.clone()),
+        share_description: if active {
+            metadata.description.clone()
+        } else {
+            None
+        },
+        share_url: if active { canonical.clone() } else { None },
+        share_type: active.then(|| {
+            match input.collection {
+                Collection::Posts => "article",
+                Collection::Pages => "website",
+            }
+            .into()
+        }),
+        share_card: active.then(|| {
+            if share_image.is_some() {
+                "summary_large_image"
+            } else {
+                "summary"
+            }
+            .into()
+        }),
+        share_image,
         title: metadata.title,
         description: metadata.description,
-        canonical: crate::public_metadata::content_canonical(&address, &collection, &input.slug),
+        canonical,
         robots: active.then(|| metadata.robots.into()),
     }))
+}
+
+fn public_sitemap(db: &mut Connection) -> Result<AxNativeBinaryResponse, AxNativeResponseError> {
+    let unavailable = |_| AxNativeResponseError::Unavailable;
+    let tx = db.transaction().map_err(unavailable)?;
+    if !enabled(&tx).map_err(unavailable)? {
+        return Err(AxNativeResponseError::NotFound);
+    }
+    let address: String = tx
+        .query_row(
+            "SELECT site_address FROM legura_general_settings WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(unavailable)?;
+    let xml =
+        crate::spark_seo::sitemap(&tx, &address).map_err(|_| AxNativeResponseError::Unavailable)?;
+    tx.commit().map_err(unavailable)?;
+    AxNativeBinaryResponse::xml(xml.into_bytes())
 }
 
 pub fn register(
@@ -231,6 +327,16 @@ pub fn register(
         enabled(&crate::bricktory::open_database(&enabled_path)?)
             .map_err(|_| AxNativeError::Rejected)
     })?;
+    let sitemap_path = path.clone();
+    registry.register_public_response(
+        "legura.spark.sitemap",
+        MAX_NATIVE_BINARY_BYTES,
+        move |_: ()| {
+            let mut db = crate::bricktory::open_database(&sitemap_path)
+                .map_err(|_| AxNativeResponseError::Unavailable)?;
+            public_sitemap(&mut db)
+        },
+    )?;
     registry.register(
         "legura.spark.presentation",
         move |input: PublicSelection| {
@@ -377,6 +483,7 @@ mod tests {
                     collection: Collection::Posts,
                     slug: "story".into(),
                     excerpt: "Public excerpt".into(),
+                    image_src: String::new(),
                 },
             )
             .unwrap()
@@ -384,6 +491,13 @@ mod tests {
         let metadata = read(&db).unwrap();
         assert_eq!(metadata.title, "Custom title");
         assert_eq!(metadata.robots.as_deref(), Some("noindex, follow"));
+        assert_eq!(metadata.share_title.as_deref(), Some("Custom title"));
+        assert_eq!(
+            metadata.share_description.as_deref(),
+            Some("Custom description")
+        );
+        assert_eq!(metadata.share_type.as_deref(), Some("article"));
+        assert_eq!(metadata.share_card.as_deref(), Some("summary"));
         assert_eq!(
             metadata.canonical.as_deref(),
             Some("https://example.test/posts/story")
@@ -396,6 +510,12 @@ mod tests {
         let metadata = read(&db).unwrap();
         assert_eq!(metadata.title, "Story | Site");
         assert_eq!(metadata.robots, None);
+        assert!(
+            metadata.share_title.is_none()
+                && metadata.share_url.is_none()
+                && metadata.share_image.is_none()
+                && metadata.share_card.is_none()
+        );
         assert!(crate::spark_seo::sitemap(&db, "https://example.test")
             .unwrap()
             .contains("/posts/story"));
@@ -456,6 +576,125 @@ mod tests {
             assert_eq!(saved.values.title, "Custom title");
         }
         drop(recovered);
+        std::fs::remove_file(path)?;
+        Ok(())
+    }
+
+    #[test]
+    fn sharing_images_use_only_the_exact_public_post_path_and_configured_base() {
+        let id = "a".repeat(64);
+        let src = format!("/api/post-images/story/{id}");
+        assert_eq!(
+            share_image_url("https://example.test/journal/", "story", &src),
+            Some(format!(
+                "https://example.test/journal/api/post-images/story/{id}"
+            ))
+        );
+        for candidate in [
+            format!("/api/media/{id}"),
+            format!("/api/post-images/other/{id}"),
+            format!("{src}?secret=1"),
+            format!("//evil.test{src}"),
+            format!("https://evil.test{src}"),
+            format!("{src}/extra"),
+            "/api/post-images/story/invalid".into(),
+        ] {
+            assert!(share_image_url("https://example.test", "story", &candidate).is_none());
+        }
+        assert!(share_image_url("", "story", &src).is_none());
+        let db = fixture();
+        let read = || {
+            presentation(
+                &db,
+                PublicSelection {
+                    collection: Collection::Posts,
+                    slug: "story".into(),
+                    excerpt: "Public excerpt".into(),
+                    image_src: src.clone(),
+                },
+            )
+            .unwrap()
+            .unwrap()
+        };
+        assert!(read().share_image.is_none());
+        db.execute("INSERT INTO legura_media(id,store_id,content_type,byte_size,width,height,sha256) VALUES (?1,'local-media','image/png',1,1,1,?1)",[&id]).unwrap();
+        db.execute("INSERT INTO legura_post_images(post_id,media_id,alt) VALUES ('post',?1,'Public image')",[&id]).unwrap();
+        let metadata = presentation(
+            &db,
+            PublicSelection {
+                collection: Collection::Posts,
+                slug: "story".into(),
+                excerpt: "Public excerpt".into(),
+                image_src: src.clone(),
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            metadata.share_image,
+            Some(format!("https://example.test/api/post-images/story/{id}"))
+        );
+        assert_eq!(metadata.share_card.as_deref(), Some("summary_large_image"));
+        db.execute("DELETE FROM legura_post_images WHERE post_id='post'", [])
+            .unwrap();
+        assert!(read().share_image.is_none());
+    }
+
+    #[test]
+    fn registered_sitemap_is_current_xml_without_session_or_host_authority() -> anyhow::Result<()> {
+        use axonyx_runtime::backend::{AxDatabaseRuntime, AxRuntimeEnvAccess, MemoryAdapter};
+        use axonyx_runtime::server::AxHttpRequest;
+        let db = fixture();
+        let path = std::env::temp_dir().join(format!(
+            "legura-sitemap-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        db.backup("main", &path, None)?;
+        drop(db);
+        let mut db = Connection::open(&path)?;
+        let env = AxEnv::new()
+            .with_secret("db_dialect", "sqlite")
+            .with_secret("db_transport", "direct")
+            .with_secret("db_url", format!("sqlite://{}", path.to_string_lossy()));
+        let mut registry = AxNativeRegistry::default();
+        register(&mut registry, &env, Path::new("."))?;
+        let runtime = AxDatabaseRuntime::new(env, MemoryAdapter).with_native_functions(registry);
+        let request = AxHttpRequest::new("GET", "/sitemap.xml")
+            .with_header("Host", "attacker.invalid")
+            .with_header("If-None-Match", "*");
+        let read = || {
+            runtime
+                .runtime_native_public_response(
+                    &request,
+                    "legura.spark.sitemap",
+                    serde_json::Value::Null,
+                )
+                .unwrap()
+        };
+        let response = read();
+        assert_eq!(response.status, 200);
+        assert_eq!(response.content_type, "application/xml; charset=utf-8");
+        assert_eq!(
+            response.header_value("Cache-Control"),
+            Some("private, no-store")
+        );
+        let xml = String::from_utf8(response.body.into_bytes())?;
+        assert!(xml.contains("https://example.test/posts/story"));
+        assert!(!xml.contains("attacker.invalid") && !xml.contains("/pages/about"));
+        save(&mut db, change("admin", Collection::Posts, "post"))?;
+        assert!(!String::from_utf8(read().body.into_bytes())?.contains("/posts/story"));
+        db.execute("UPDATE legura_plugins SET enabled=0 WHERE id='spark'", [])?;
+        assert_eq!(read().status, 404);
+        db.execute("UPDATE legura_plugins SET enabled=1 WHERE id='spark'", [])?;
+        db.execute("UPDATE legura_general_settings SET site_address=''", [])?;
+        let failed = read();
+        assert_eq!(failed.status, 500);
+        assert_eq!(failed.body.into_bytes(), b"binary response unavailable");
+        drop(runtime);
+        drop(db);
         std::fs::remove_file(path)?;
         Ok(())
     }
