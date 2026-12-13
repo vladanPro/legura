@@ -8,11 +8,15 @@ page Home() {
   data language: PublicLocale = loadPublicLocale(query.lang ?? "")
   data identity: PublicSiteIdentity = loadPublicSiteIdentity()
   data homepage: HomePage = loadHomePage()
+  data seo: HomeSeoMetadata = loadHomeSeoMetadata()
   data posts: HomePost[] = loadHomePosts()
   data contentLanguage: String = loadSiteContentLanguage()
   const translate = I18n.withLocale(language.locale)
+  const homeIntro = translate("public.home.intro")
   return ASX {
     <Head>
+      <Title>{seo.title}</Title>
+      <Meta name="description" content={seo.description ?? homeIntro} />
       <Link rel="icon" href={identity.icon} />
     </Head>
     <PublicFrame
@@ -44,7 +48,7 @@ page Home() {
         <section aria-labelledby="legura-home-title">
           <h1 id="legura-home-title">{identity.title}</h1>
           <If when={identity.tagline == ""}>
-            <Copy>{translate("public.home.intro")}</Copy>
+            <Copy>{homeIntro}</Copy>
           </If>
           <If when={identity.tagline != ""}>
             <Copy>{identity.tagline}</Copy>

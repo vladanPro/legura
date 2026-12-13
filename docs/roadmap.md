@@ -8,9 +8,10 @@ The agreed first-party SEO plugin is Spark SEO. Start with title/description
 overrides, canonical defaults, noindex, public sitemap and basic social metadata.
 The domain foundation is merged into dev. Development 0.0.11 adds activation,
 stored settings, editor forms and public title/description/noindex integration.
-The next development slice adds current-state XML sitemap delivery and escaped
-Open Graph/Twitter metadata using runtime 0.9.4 and CLI 0.8.18. Native release and browser
-acceptance remain separate gates; this is not a published CMS update.
+Development also includes current-state XML sitemap delivery and escaped
+Open Graph/Twitter metadata using runtime 0.9.4 and CLI 0.8.18. Homepage SEO
+adds administrator-managed title and description overrides with site defaults;
+custom sharing images are deferred. This is not a published CMS update.
 See [Spark SEO V0](spark-seo-v0.md) for verification and release boundaries.
 Keyword scoring, paid services and advanced SEO automation are not part of V0.
 

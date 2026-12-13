@@ -65,16 +65,18 @@ fn enabled(db: &Connection) -> rusqlite::Result<bool> {
     crate::plugins::plugin_enabled(db, "spark", false)
 }
 
+fn active_role(db: &Connection, actor_id: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row(
+        "SELECT role FROM legura_users WHERE id=? AND status='active'",
+        [actor_id],
+        |row| row.get(0),
+    )
+    .optional()
+}
+
 fn inspect(db: &Connection, input: &Selection) -> rusqlite::Result<Settings> {
-    let role: Option<String> = db
-        .query_row(
-            "SELECT role FROM legura_users WHERE id=? AND status='active'",
-            [&input.actor_id],
-            |r| r.get(0),
-        )
-        .optional()?;
     let mut result = Settings {
-        authorized: role
+        authorized: active_role(db, &input.actor_id)?
             .as_deref()
             .is_some_and(crate::authorization::allows_content),
         ..Settings::default()
@@ -140,23 +142,127 @@ fn save(db: &mut Connection, input: Save) -> rusqlite::Result<Settings> {
     if !result.valid {
         return Ok(result);
     }
-    let options = match input.options.clone().validate() {
-        Ok(values) => values,
-        Err(error) => {
-            result.valid = false;
-            result.values = input.options;
-            result.errors = error
-                .0
-                .into_iter()
-                .map(|(key, value)| (key.into(), value.into()))
-                .collect();
-            return Ok(result);
-        }
+    let Some(options) = validate_options(&mut result, input.options) else {
+        return Ok(result);
     };
     tx.execute(&format!("INSERT INTO {}(content_id,title,description,noindex) VALUES (?1,?2,?3,?4) ON CONFLICT(content_id) DO UPDATE SET title=excluded.title,description=excluded.description,noindex=excluded.noindex", selection.collection.settings()), params![selection.content_id, options.title, options.description, options.noindex])?;
     tx.commit()?;
     result.values = options;
     Ok(result)
+}
+
+fn validate_options(result: &mut Settings, input: SeoOptions) -> Option<SeoOptions> {
+    match input.clone().validate() {
+        Ok(options) => Some(options),
+        Err(error) => {
+            result.valid = false;
+            result.values = input;
+            result.errors = error
+                .0
+                .into_iter()
+                .map(|(key, value)| (key.into(), value.into()))
+                .collect();
+            None
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HomeSave {
+    actor_id: String,
+    title: String,
+    description: String,
+}
+
+fn home_options(db: &Connection) -> rusqlite::Result<SeoOptions> {
+    db.query_row(
+        "SELECT title,description FROM legura_home_seo WHERE id=1",
+        [],
+        |row| {
+            Ok(SeoOptions {
+                title: row.get(0)?,
+                description: row.get(1)?,
+                ..SeoOptions::default()
+            })
+        },
+    )
+    .optional()
+    .map(|options| options.unwrap_or_default())
+}
+
+fn inspect_home(db: &Connection, actor_id: &str) -> rusqlite::Result<Settings> {
+    let mut result = Settings {
+        authorized: active_role(db, actor_id)?
+            .as_deref()
+            .is_some_and(crate::authorization::allows_administration),
+        ..Settings::default()
+    };
+    if result.authorized && enabled(db)? {
+        result.available = true;
+        result.found = true;
+        result.valid = true;
+        result.location = "/admin/seo/home".into();
+        result.values = home_options(db)?;
+    }
+    Ok(result)
+}
+
+fn save_home(db: &mut Connection, input: HomeSave) -> rusqlite::Result<Settings> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut result = inspect_home(&tx, &input.actor_id)?;
+    if !result.valid {
+        return Ok(result);
+    }
+    let Some(options) = validate_options(
+        &mut result,
+        SeoOptions {
+            title: input.title,
+            description: input.description,
+            ..SeoOptions::default()
+        },
+    ) else {
+        return Ok(result);
+    };
+    if options.title.is_empty() && options.description.is_empty() {
+        tx.execute("DELETE FROM legura_home_seo WHERE id=1", [])?;
+    } else {
+        tx.execute(
+            "INSERT INTO legura_home_seo(id,title,description) VALUES (1,?1,?2)
+             ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description",
+            params![options.title, options.description],
+        )?;
+    }
+    tx.commit()?;
+    result.values = options;
+    Ok(result)
+}
+
+#[derive(Deserialize, Serialize)]
+struct HomeMetadata {
+    title: String,
+    description: Option<String>,
+}
+
+fn home_presentation(db: &mut Connection) -> anyhow::Result<HomeMetadata> {
+    let tx = db.transaction()?;
+    let (site_title, tagline): (String, String) = tx.query_row(
+        "SELECT COALESCE(i.site_name,'Legura'),s.tagline FROM legura_general_settings s
+         LEFT JOIN legura_installation i ON i.id=s.id WHERE s.id=1",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let options = if enabled(&tx)? {
+        home_options(&tx)?
+    } else {
+        SeoOptions::default()
+    };
+    let metadata = resolve(&site_title, &site_title, &tagline, options)?;
+    tx.commit()?;
+    Ok(HomeMetadata {
+        title: metadata.title,
+        description: metadata.description,
+    })
 }
 
 #[derive(Deserialize)]
@@ -312,6 +418,27 @@ pub fn register(
     base: &Path,
 ) -> Result<(), AxNativeError> {
     let path = crate::bricktory::database_path(env, base)?;
+    let home_load_path = path.clone();
+    registry.register("legura.spark.home_load", move |actor_id: String| {
+        inspect_home(
+            &crate::bricktory::open_database(&home_load_path)?,
+            &actor_id,
+        )
+        .map_err(|_| AxNativeError::Rejected)
+    })?;
+    let home_save_path = path.clone();
+    registry.register("legura.spark.home_save", move |input: HomeSave| {
+        save_home(
+            &mut crate::bricktory::open_database(&home_save_path)?,
+            input,
+        )
+        .map_err(|_| AxNativeError::Rejected)
+    })?;
+    let home_public_path = path.clone();
+    registry.register("legura.spark.home_presentation", move |_: ()| {
+        home_presentation(&mut crate::bricktory::open_database(&home_public_path)?)
+            .map_err(|_| AxNativeError::Rejected)
+    })?;
     let load_path = path.clone();
     registry.register("legura.spark.load", move |input: Selection| {
         inspect(&crate::bricktory::open_database(&load_path)?, &input)
@@ -376,6 +503,80 @@ mod tests {
                 noindex: true,
             },
         }
+    }
+
+    #[test]
+    fn homepage_overrides_require_active_administration_and_reset_independently() {
+        let mut db = fixture();
+        let input = |actor: &str, title: &str, description: &str| HomeSave {
+            actor_id: actor.into(),
+            title: title.into(),
+            description: description.into(),
+        };
+        db.execute(
+            "UPDATE legura_general_settings SET tagline='Site tagline'",
+            [],
+        )
+        .unwrap();
+        let defaults = home_presentation(&mut db).unwrap();
+        assert_eq!(defaults.title, "Site");
+        assert_eq!(defaults.description.as_deref(), Some("Site tagline"));
+
+        for actor in ["editor", "subscriber", "disabled", "missing"] {
+            assert!(!inspect_home(&db, actor).unwrap().authorized);
+            assert!(
+                !save_home(&mut db, input(actor, "Rejected", ""))
+                    .unwrap()
+                    .authorized
+            );
+        }
+        assert!(
+            save_home(&mut db, input("admin", " Custom   home ", ""))
+                .unwrap()
+                .valid
+        );
+        let title_only = home_presentation(&mut db).unwrap();
+        assert_eq!(title_only.title, "Custom home");
+        assert_eq!(title_only.description.as_deref(), Some("Site tagline"));
+        assert!(
+            !save_home(&mut db, input("admin", "", &"x".repeat(321)))
+                .unwrap()
+                .valid
+        );
+        assert_eq!(home_presentation(&mut db).unwrap().title, "Custom home");
+
+        db.execute("UPDATE legura_plugins SET enabled=0 WHERE id='spark'", [])
+            .unwrap();
+        assert!(
+            !save_home(&mut db, input("admin", "Rejected", ""))
+                .unwrap()
+                .available
+        );
+        assert_eq!(home_presentation(&mut db).unwrap().title, "Site");
+        db.execute("UPDATE legura_plugins SET enabled=1 WHERE id='spark'", [])
+            .unwrap();
+        assert_eq!(
+            inspect_home(&db, "admin").unwrap().values.title,
+            "Custom home"
+        );
+        assert!(
+            save_home(&mut db, input("admin", "", "Custom description"))
+                .unwrap()
+                .valid
+        );
+        let description_only = home_presentation(&mut db).unwrap();
+        assert_eq!(description_only.title, "Site");
+        assert_eq!(
+            description_only.description.as_deref(),
+            Some("Custom description")
+        );
+
+        let (_, _, down) = crate::database_contract::MIGRATIONS.last().unwrap();
+        let rollback = db.transaction().unwrap();
+        assert!(rollback.execute_batch(down).is_err());
+        rollback.rollback().unwrap();
+        assert!(save_home(&mut db, input("admin", " ", " ")).unwrap().valid);
+        db.execute_batch(down).unwrap();
     }
     #[test]
     fn writes_recheck_authority_target_and_activation_without_changing_content() {

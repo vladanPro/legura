@@ -418,6 +418,7 @@ try {
     $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
     if (!$seoPage.Body.Contains('Spark description')) { throw 'Re-enabling Spark lost saved settings' }
     . (Join-Path $root 'tests/spark-sharing-http.ps1')
+    . (Join-Path $root 'tests/spark-home-http.ps1')
     Write-Host 'Spark SEO HTTP passed: native form, CSRF, escaped public head, validation retention, disable fallback and restart persistence.'
     Write-Host "Built-in plugins HTTP passed: CSRF, live activation, route/action guards, publication retention and restart persistence."
   }

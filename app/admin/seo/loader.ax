@@ -31,3 +31,11 @@ export query loadSparkSettings(collection: String, id: String) -> SparkSettings 
   require settings.found else notFound()
   return settings
 }
+
+export query loadSparkHomeSettings() -> SparkSettings {
+  require Auth.subject else forbidden()
+  data settings = Native.call("legura.spark.home_load", Auth.subject)
+  require settings.authorized else forbidden()
+  require settings.available else notFound()
+  return settings
+}
