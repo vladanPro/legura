@@ -6,7 +6,7 @@ const DESCRIPTION_LIMIT: usize = 160;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Collection {
+pub(crate) enum Collection {
     Posts,
     Pages,
 }
@@ -34,7 +34,7 @@ struct Metadata {
     canonical: Option<String>,
 }
 
-fn description(body: &str) -> Option<String> {
+pub(crate) fn description(body: &str) -> Option<String> {
     let normalized = body.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut chars = normalized.chars();
     let mut excerpt: String = chars.by_ref().take(DESCRIPTION_LIMIT).collect();
@@ -46,8 +46,15 @@ fn description(body: &str) -> Option<String> {
 }
 
 fn canonical(input: &MetadataInput) -> Option<String> {
-    let slug = &input.slug;
-    if !crate::general_settings::valid_address(&input.site_address)
+    content_canonical(&input.site_address, &input.collection, &input.slug)
+}
+
+pub(crate) fn content_canonical(
+    site_address: &str,
+    collection: &Collection,
+    slug: &str,
+) -> Option<String> {
+    if !crate::general_settings::valid_address(site_address)
         || slug.is_empty()
         || slug.len() > 120
         || slug.starts_with('-')
@@ -58,11 +65,11 @@ fn canonical(input: &MetadataInput) -> Option<String> {
     {
         return None;
     }
-    let mut url = Url::parse(&input.site_address).ok()?;
+    let mut url = Url::parse(site_address).ok()?;
     url.path_segments_mut()
         .ok()?
         .pop_if_empty()
-        .push(input.collection.path_segment())
+        .push(collection.path_segment())
         .push(slug);
     Some(url.into())
 }

@@ -30,4 +30,6 @@ pub mod post_images;
 pub mod public_metadata;
 pub mod published_image;
 pub mod recovery_config;
+pub mod spark_seo;
+pub mod spark_settings;
 pub mod storage;

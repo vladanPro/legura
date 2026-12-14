@@ -4,6 +4,14 @@ export type PublishedSitePage {
   blocks: BricktoryPublicBlock[]
   description?: String
   canonical?: String
+  seo_title: String
+  robots?: String
+  share_title?: String
+  share_description?: String
+  share_url?: String
+  share_type?: String
+  share_image?: String
+  share_card?: String
 }
 
 export query loadPublishedSitePage(slug: String) -> PublishedSitePage {
@@ -11,7 +19,7 @@ export query loadPublishedSitePage(slug: String) -> PublishedSitePage {
   data entry = rows[0]
   require entry else notFound()
   data layout = Native.call("legura.bricktory.public_layout", { document: entry["document"], fallback: entry["body"] })
-  data settings = db.query("SELECT site_address FROM legura_general_settings WHERE id = 1")
-  data metadata = Native.call("legura.public.metadata", { body: layout.excerpt, site_address: settings[0]["site_address"], collection: "pages", slug: entry["slug"] })
-  return { title: entry["title"], body: entry["body"], blocks: layout.blocks, description: metadata.description, canonical: metadata.canonical }
+  data metadata = Native.call("legura.spark.presentation", { collection: "pages", slug: entry["slug"], excerpt: layout.excerpt })
+  require metadata else notFound()
+  return { title: entry["title"], body: entry["body"], blocks: layout.blocks, description: metadata.description, canonical: metadata.canonical, seo_title: metadata.title, robots: metadata.robots, share_title: metadata.share_title, share_description: metadata.share_description, share_url: metadata.share_url, share_type: metadata.share_type, share_image: metadata.share_image, share_card: metadata.share_card }
 }

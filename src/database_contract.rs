@@ -145,6 +145,16 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261212000000_028_plugins/up.sql"),
         include_str!("../db/migrations/20261212000000_028_plugins/down.sql"),
     ),
+    (
+        "20261213000000_029",
+        include_str!("../db/migrations/20261213000000_029_spark_seo/up.sql"),
+        include_str!("../db/migrations/20261213000000_029_spark_seo/down.sql"),
+    ),
+    (
+        "20261214000000_030",
+        include_str!("../db/migrations/20261214000000_030_spark_home_seo/up.sql"),
+        include_str!("../db/migrations/20261214000000_030_spark_home_seo/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -190,6 +200,8 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261206010000_026" => "bricktory_publications",
                 "20261206020000_027" => "blank_home_menu",
                 "20261212000000_028" => "plugins",
+                "20261213000000_029" => "spark_seo",
+                "20261214000000_030" => "spark_home_seo",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -354,11 +366,24 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
         ensure!(
             !connection
                 .prepare(
-                    "SELECT 1 FROM legura_plugins WHERE id != 'bricktory' OR enabled NOT IN (0,1)"
+                    if count >= 29 {
+                        "SELECT 1 FROM legura_plugins WHERE id NOT IN ('bricktory','spark') OR enabled NOT IN (0,1)"
+                    } else {
+                        "SELECT 1 FROM legura_plugins WHERE id != 'bricktory' OR enabled NOT IN (0,1)"
+                    }
                 )?
                 .exists([])?,
             "invalid built-in plugin settings"
         );
+    }
+    if count >= 29 {
+        connection
+            .prepare("SELECT content_id,title,description,noindex FROM legura_post_seo LIMIT 0")?;
+        connection
+            .prepare("SELECT content_id,title,description,noindex FROM legura_page_seo LIMIT 0")?;
+    }
+    if count >= 30 {
+        connection.prepare("SELECT id,title,description FROM legura_home_seo LIMIT 0")?;
     }
     Ok(count)
 }
@@ -390,6 +415,28 @@ pub fn validate(connection: &Connection) -> Result<()> {
                 crate::bricktory::is_publishable_document(&document?),
                 "Invalid published Bricktory layout; backup verification refused"
             );
+        }
+    }
+    for (first_migration, sql) in [
+        (29, "SELECT title,description,noindex FROM legura_post_seo"),
+        (29, "SELECT title,description,noindex FROM legura_page_seo"),
+        (30, "SELECT title,description,0 FROM legura_home_seo"),
+    ] {
+        if count >= first_migration {
+            let mut statement = connection.prepare(sql)?;
+            let rows = statement.query_map([], |row| {
+                Ok(crate::spark_seo::SeoOptions {
+                    title: row.get(0)?,
+                    description: row.get(1)?,
+                    noindex: row.get(2)?,
+                })
+            })?;
+            for options in rows {
+                ensure!(
+                    options?.validate().is_ok(),
+                    "Invalid Spark settings; backup verification refused"
+                );
+            }
         }
     }
     Ok(())

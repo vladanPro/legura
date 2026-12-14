@@ -9,6 +9,7 @@ page EditSitePage() {
   data entry: SitePage = loadSitePage(params.id)
   data showAdmin: Bool = loadContentAdminControls()
   data showBricktory: Bool = loadBricktoryEnabled()
+  data showSpark: Bool = loadSparkEnabled()
   return ASX {
     <AdminFrame section="pages" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="Edit page">
@@ -54,6 +55,12 @@ page EditSitePage() {
           <button type="submit" class="ax-button" data-variant="secondary">Move to Trash</button>
         </form>
       </Card>
+      <If when={showSpark}>
+        <Card title="Spark SEO">
+          <p>Save content changes before editing SEO settings.</p>
+          <a href={"/admin/seo/pages/" + entry.id}>Edit SEO settings</a>
+        </Card>
+      </If>
     </AdminFrame>
   }
 }

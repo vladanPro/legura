@@ -1,14 +1,25 @@
 component PluginDetails(title = "", description = "", details = "", permissions = "", preview = "", previewAlt = "") {
   return ASX {
     <div class="legura-plugin-details">
-      <img class="legura-plugin-preview" src={preview} alt={previewAlt} width="1264" height="990" />
+      <If when={preview != ""}>
+        <img
+          class="legura-plugin-preview"
+          src={preview}
+          alt={previewAlt}
+          width="1264"
+          height="990"
+        />
+      </If>
+      <If when={preview == ""}>
+        <p class="legura-hint">Preview image coming soon.</p>
+      </If>
       <p>{description}</p>
       <h3>What it does</h3>
       <p>{details}</p>
       <h3>Who can use it</h3>
       <p>{permissions}</p>
       <h3>When you deactivate it</h3>
-      <p>The editor and its actions become unavailable. Saved drafts and published layouts are kept, and published pages remain visible. Activate it again to continue editing.</p>
+      <p>Plugin settings and editing become unavailable. Saved content and settings are kept. Published pages remain visible. Activate it again to continue using its features.</p>
       <p class="legura-hint">{"Included with Legura: " + title + ". No separate download or subscription is required. This pilot does not install third-party plugin uploads."}</p>
     </div>
   }

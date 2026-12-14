@@ -4,6 +4,7 @@ import argparse
 from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import file_digest
+from html import unescape
 import importlib.util
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ import socket
 import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 
 spec = importlib.util.spec_from_file_location(
@@ -53,7 +55,7 @@ def content_snapshot(path):
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
         tables = db.execute(
             "SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 'legura_*' "
-            "AND name != 'legura_plugins' ORDER BY name"
+            "AND name NOT IN ('legura_plugins','legura_post_seo','legura_page_seo','legura_home_seo') ORDER BY name"
         ).fetchall()
         return {
             name: sorted(db.execute('SELECT * FROM "' + name.replace('"', '""') + '"').fetchall(), key=repr)
@@ -163,6 +165,115 @@ def login():
     client.action("/login", "SignIn", fields={"email": fixture.EMAIL, "password": fixture.PASSWORD})
     client.request("/admin", 200)
     return client
+
+
+SPARK_ADDRESS = "https://example.test/journal"
+SPARK_POST = ("Archive <post>", "Restored & published", 0)
+SPARK_PAGE = ("Archive <page>", "Restored & excluded", 1)
+SPARK_HOME = ("Archive <home>", "Restored & homepage")
+
+
+def spark_snapshot(database):
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
+        return {
+            "plugins": db.execute("SELECT id, enabled FROM legura_plugins ORDER BY id").fetchall(),
+            "posts": db.execute("SELECT title, description, noindex FROM legura_post_seo").fetchall(),
+            "pages": db.execute("SELECT title, description, noindex FROM legura_page_seo").fetchall(),
+            "home": db.execute("SELECT title, description FROM legura_home_seo").fetchall(),
+        }
+
+
+def verify_restored_spark(guest, image_url, image_bytes):
+    home, _ = guest.request("/", 200)
+    head = home.decode().split("</head>", 1)[0]
+    assert [unescape(title) for title in re.findall(r"<title>(.*?)</title>", head)] == [SPARK_HOME[0]]
+    descriptions = re.findall(r'<meta(?=[^>]*name="description")(?=[^>]*content="([^"]*)")[^>]*>', head)
+    assert [unescape(value) for value in descriptions] == [SPARK_HOME[1]]
+    for path, (title, description, noindex) in (
+        ("/posts/clean-linux", SPARK_POST), ("/pages/plugin-upgrade", SPARK_PAGE),
+    ):
+        response, _ = guest.request(f"{path}?ignored=tracking", 200)
+        head = response.decode().split("</head>", 1)[0]
+        for name, value in (
+            ("og:title", title), ("og:description", description), ("og:url", SPARK_ADDRESS + path),
+        ):
+            matches = re.findall(
+                r'<meta(?=[^>]*property="' + re.escape(name) + r'")(?=[^>]*content="([^"]*)")[^>]*>',
+                head,
+            )
+            assert [unescape(match) for match in matches] == [value], (path, name)
+        assert ('content="noindex, follow"' in head) == bool(noindex), path
+        if path.startswith("/pages/"):
+            assert b"Plugin public layout" in response and b"Private plugin draft" not in response
+        else:
+            assert f'content="{SPARK_ADDRESS}{image_url}"' in head
+    sitemap, headers = guest.request("/sitemap.xml", 200)
+    assert headers.get_content_type() == "application/xml"
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    urls = {node.text for node in ElementTree.fromstring(sitemap).findall("s:url/s:loc", ns)}
+    assert SPARK_ADDRESS + "/posts/clean-linux" in urls
+    assert SPARK_ADDRESS + "/pages/plugin-upgrade" not in urls
+    assert fixture.verify_public(image_url) == image_bytes
+
+
+def spark_backup_roundtrip(candidate, candidate_package, recovery, root, port, page_id, image_url, image_bytes):
+    database = recovery / "database.sqlite"
+    media = recovery / "media" / "local-media"
+    archive = root / "after-spark.legura"
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
+        post_id, = db.execute("SELECT id FROM legura_posts WHERE slug='clean-linux'").fetchone()
+    bricktory_route = f"/admin/bricktory/{page_id}"
+    assert spark_snapshot(database) == {"plugins": [("bricktory", 1)], "posts": [], "pages": [], "home": []}
+    with fixture.server(candidate, port):
+        admin = login()
+        admin.request(bricktory_route, 200)
+        admin.request(f"/admin/seo/posts/{post_id}", 404)
+        guest = fixture.Client()
+        guest.request("/sitemap.xml", 404)
+        admin.action("/admin/plugins", "SetPluginEnabled", fields={"plugin": "spark", "enabled": "true"})
+        admin.action("/admin/seo/home", "SaveSparkHomeSettings", fields=dict(zip(("title", "description"), SPARK_HOME)))
+        for collection, content_id, (title, description, noindex) in (
+            ("posts", post_id, SPARK_POST), ("pages", page_id, SPARK_PAGE),
+        ):
+            route = f"/admin/seo/{collection}/{content_id}"
+            admin.action(route, "SaveSparkSettings", fields={
+                "collection": collection, "id": content_id, "title": title,
+                "description": description, "noindex": noindex,
+            })
+        verify_restored_spark(guest, image_url, image_bytes)
+        fixture.maintenance(candidate, "archive-backup", database, "local-media", media, archive)
+
+    expected = {
+        "plugins": [("bricktory", 1), ("spark", 1)],
+        "posts": [SPARK_POST], "pages": [SPARK_PAGE], "home": [SPARK_HOME],
+    }
+    assert spark_snapshot(database) == expected
+    fixture.maintenance(candidate, "archive-verify", archive)
+    restored = root / "spark-restored"
+    fixture.maintenance(candidate, "archive-restore", archive, restored)
+    fixture.maintenance(candidate, "archive-check-recovery", archive, restored)
+    restored_database = restored / "database.sqlite"
+    assert spark_snapshot(restored_database) == expected
+    assert migration_history(restored_database) == migration_history(database)
+    assert content_snapshot(restored_database) == content_snapshot(database)
+
+    restored_package = root / "restored-package"
+    shutil.copytree(candidate_package, restored_package)
+    fixture.maintenance(restored_package, "config-recovery", archive, restored, restored_package, "local-http")
+    assert settings(restored_package / ".env")["AX_SECRET_SESSION_KEY"] != settings(candidate / ".env")["AX_SECRET_SESSION_KEY"]
+    for _ in range(2):
+        with fixture.server(restored_package, port):
+            admin = login()
+            admin.request(bricktory_route, 200)
+            form, _ = admin.request("/admin/seo/home", 200)
+            assert all(value in unescape(form.decode()) for value in SPARK_HOME)
+            for route, (title, description, _) in (
+                (f"/admin/seo/posts/{post_id}", SPARK_POST), (f"/admin/seo/pages/{page_id}", SPARK_PAGE),
+            ):
+                form, _ = admin.request(route, 200)
+                assert title in unescape(form.decode()) and description in unescape(form.decode())
+            verify_restored_spark(fixture.Client(), image_url, image_bytes)
+    return archive
 
 
 def verify_trash_counts(admin, posts, pages):
@@ -490,11 +601,16 @@ CUSTOMIZE_MIGRATIONS = [
     ("20261205000000_023", "homepage"),
     ("20261205010000_024", "site_icon_media"),
 ]
+SPARK_MIGRATIONS = [
+    ("20261213000000_029", "spark_seo"),
+    ("20261214000000_030", "spark_home_seo"),
+]
 LATER_MIGRATIONS = [
     ("20261206000000_025", "bricktory_drafts"),
     ("20261206010000_026", "bricktory_publications"),
     ("20261206020000_027", "blank_home_menu"),
     ("20261212000000_028", "plugins"),
+    *SPARK_MIGRATIONS,
 ]
 
 
@@ -546,7 +662,8 @@ def verify_customize_upgrade(candidate, database, image_id, image_url, image, po
 
 
 def rehearse(prior_package, candidate_package, root, port, released_pilot=False, runtime_refresh=False,
-             starter_upgrade=False, customize_upgrade=False, bricktory_upgrade=False, plugins_upgrade=False):
+             starter_upgrade=False, customize_upgrade=False, bricktory_upgrade=False, plugins_upgrade=False,
+             spark_upgrade=False):
     if prior_package == candidate_package:
         raise ValueError("Use separate prior and candidate packages")
     prior = root / "prior"
@@ -570,14 +687,23 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.8"
     if plugins_upgrade:
         assert json.loads((prior / "package.json").read_text())["version"] == "0.0.9"
-    if starter_upgrade or customize_upgrade or bricktory_upgrade or plugins_upgrade:
-        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.10"
+    if spark_upgrade:
+        assert json.loads((prior / "package.json").read_text())["version"] == "0.0.10"
+    if starter_upgrade or customize_upgrade or bricktory_upgrade or plugins_upgrade or spark_upgrade:
+        assert json.loads((candidate / "package.json").read_text())["version"] == "0.0.11"
 
     database, media, image_id, image_url = seed_prior(
         prior, port, blank_starter=customize_upgrade or bricktory_upgrade,
     )
-    plugin_page = seed_plugin_content(prior, port) if plugins_upgrade else None
-    prior_content = content_snapshot(database) if plugins_upgrade else None
+    if spark_upgrade:
+        with fixture.server(prior, port):
+            admin = login()
+            admin.action("/admin/plugins", "SetPluginEnabled", fields={"plugin": "bricktory", "enabled": "true"})
+            admin.action("/admin/settings", "SaveSiteContact", fields={
+                "admin_email": fixture.EMAIL, "site_address": SPARK_ADDRESS,
+            })
+    plugin_page = seed_plugin_content(prior, port) if plugins_upgrade or spark_upgrade else None
+    prior_content = content_snapshot(database) if plugins_upgrade or spark_upgrade else None
     if starter_upgrade or customize_upgrade or bricktory_upgrade:
         with fixture.server(prior, port):
             admin = login()
@@ -621,7 +747,12 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     if plugins_upgrade:
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261212000000_028", "plugins"),
-        ], "Plugin upgrade must apply only the plugin settings migration"
+            *SPARK_MIGRATIONS,
+        ], "Plugin upgrade must apply only the plugin and Spark settings migrations"
+    if spark_upgrade:
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == SPARK_MIGRATIONS, (
+            "Spark upgrade must apply only migrations 029 and 030"
+        )
     if released_pilot:
         assert any(
             version == "20261119000000_020" and name == "post_categories"
@@ -647,8 +778,25 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     restored_image = recovery / "media" / "local-media" / image_id
     assert hashes([restored_image])[0] == before[1], "Migrated archive changed image bytes"
 
+    if spark_upgrade:
+        assert content_snapshot(recovery / "database.sqlite") == prior_content
+        after = spark_backup_roundtrip(
+            candidate, candidate_package, recovery, root, port, plugin_page, image_url, restored_image.read_bytes(),
+        )
+        fixture.maintenance(prior, "archive-verify", archive)
+        rejected = subprocess.run(
+            [fixture.native_executable(prior, "legura-maintenance"), "archive-verify", after],
+            cwd=prior, capture_output=True, text=True, timeout=60,
+        )
+        assert rejected.returncode != 0 and "Unsupported archive contract" in rejected.stderr
+        assert hashes(original) == before, "Spark rehearsal changed the stopped source or backup"
+        return
+
     if plugins_upgrade:
         recovered_db = recovery / "database.sqlite"
+        with closing(sqlite3.connect(f"{recovered_db.as_uri()}?mode=ro", uri=True)) as db:
+            assert db.execute("SELECT count(*) FROM legura_post_seo").fetchone() == (0,)
+            assert db.execute("SELECT count(*) FROM legura_page_seo").fetchone() == (0,)
         assert content_snapshot(recovered_db) == prior_content, "Plugin migration changed existing CMS content"
         verify_plugin_upgrade(candidate, recovered_db, port, plugin_page, image_url, restored_image.read_bytes())
         assert content_snapshot(recovered_db) == prior_content, "Plugin activation changed existing CMS content"
@@ -777,6 +925,7 @@ if __name__ == "__main__":
     mode.add_argument("--customize-upgrade", action="store_true", help="Rehearse the Customize migrations from 0.0.7 Pilot 1")
     mode.add_argument("--bricktory-upgrade", action="store_true", help="Rehearse the Bricktory and menu migrations from 0.0.8 Pilot 1")
     mode.add_argument("--plugins-upgrade", action="store_true", help="Rehearse plugin activation migration from 0.0.9 Pilot 1; not a release approval")
+    mode.add_argument("--spark-upgrade", action="store_true", help="Rehearse Spark upgrade from 0.0.10 Pilot 1 and restore a live backup")
     args = parser.parse_args()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
@@ -787,7 +936,7 @@ if __name__ == "__main__":
             args.prior.resolve(strict=True), args.candidate.resolve(strict=True), Path(scratch), port,
             released_pilot=args.released_pilot, runtime_refresh=args.runtime_refresh, starter_upgrade=args.starter_upgrade,
             customize_upgrade=args.customize_upgrade, bricktory_upgrade=args.bricktory_upgrade,
-            plugins_upgrade=args.plugins_upgrade,
+            plugins_upgrade=args.plugins_upgrade, spark_upgrade=args.spark_upgrade,
         )
     if args.runtime_refresh:
         print("Runtime refresh passed: no migrations, restored login/media, draft privacy and published metadata.")
@@ -798,6 +947,8 @@ if __name__ == "__main__":
     elif args.bricktory_upgrade:
         print("Bricktory upgrade passed: exact migrations, existing content and menus preserved, and no starter links seeded.")
     elif args.plugins_upgrade:
-        print("Plugin upgrade passed: published 0.0.9 to 0.0.10, exact migration, retained content, restart overrides, backup recovery and old-reader refusal. Candidate rehearsal only; no publication or service switch authorized.")
+        print("Plugin upgrade passed: published 0.0.9 to 0.0.11, exact migrations, retained content, restart overrides, backup recovery and old-reader refusal. Candidate rehearsal only; no publication or service switch authorized.")
+    elif args.spark_upgrade:
+        print("Spark upgrade passed: published 0.0.10 to 0.0.11, migrations 029/030 only, preserved content and Bricktory, live backup and isolated restore of home/post/page SEO, sharing, sitemap and restart. Old reader rejected the new archive; original installation unchanged.")
     else:
         print("Schema upgrade passed: exact candidate migration history and preserved content.")

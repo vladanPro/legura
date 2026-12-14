@@ -1,7 +1,8 @@
 # Built-in plugins V0
 
 This development feature activates bundled code, not uploaded packages.
-Bricktory is the first registered tool. Sterling is a future shop concept,
+Bricktory is the first registered tool. Development 0.0.11 adds default-off
+[Spark SEO](spark-seo-v0.md) for homepage, post and page search metadata. Sterling is a future shop concept,
 not an installed or available plugin.
 
 The administrator list is rendered from a server-side built-in catalog, shared
@@ -11,6 +12,14 @@ The displayed Legura version identifies the containing product build, not a
 separately versioned plugin package. Adding a catalog entry alone does not
 install a plugin: its code, schema constraints, permissions and tests must also
 be explicitly integrated. There is no runtime discovery or uploaded-code loader.
+
+Spark uses migrations 029 and 030 without changing migration 028. Active Administrators
+and Editors may save post/page SEO; only Administrators activate Spark and edit
+homepage SEO. Disabling
+restores baseline public metadata without deleting choices. Spark has a preview
+placeholder until a real screenshot is captured. The sitemap/sharing development
+slice adds current-state XML delivery and Open Graph/Twitter metadata through
+runtime 0.9.4 and CLI 0.8.18, without a new CMS schema. Native release/browser gates remain.
 
 Plugin cards show a real workspace screenshot captured with synthetic content,
 an Active/Inactive badge, and a Details link. With scripts, Details opens a

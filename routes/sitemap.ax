@@ -1,0 +1,3 @@
+route GET "/sitemap.xml" -> Binary {
+  return Native.publicResponse("legura.spark.sitemap", null)
+}

@@ -90,9 +90,9 @@ dependencies = [
 
 [[package]]
 name = "axonyx-runtime"
-version = "0.9.2"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37d47a7819c7de8ca941799452a9fcfe5865b4fbc0e71b9389805b26409a8839"
+checksum = "504d196e0ef1a57cdffccb20170de0ecad5fbcaef60609b6ea67317f6ec933da"
 dependencies = [
  "argon2",
  "axonyx-core",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "legura"
-version = "0.0.10"
+version = "0.0.11"
 dependencies = [
  "anyhow",
  "axonyx-runtime",

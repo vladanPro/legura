@@ -7,13 +7,21 @@ export type PublishedStory {
   imageAlt: String
   description?: String
   canonical?: String
+  seo_title: String
+  robots?: String
+  share_title?: String
+  share_description?: String
+  share_url?: String
+  share_type?: String
+  share_image?: String
+  share_card?: String
 }
 export query loadPublishedPost(slug: String) -> PublishedStory {
   data post = db.legura_posts.where({ slug: input.slug, status: "published" }).first()
   require post else notFound()
   data rendered = Native.call("legura.content.render", { content_format: post["content_format"], body: post["body"], content_document: post["content_document"] })
   data image = Native.call("legura.post.image.presentation", { slug: input.slug })
-  data settings = db.query("SELECT site_address FROM legura_general_settings WHERE id = 1")
-  data metadata = Native.call("legura.public.metadata", { body: post["body"], site_address: settings[0]["site_address"], collection: "posts", slug: post["slug"] })
-  return { title: post["title"], body: post["body"], html: rendered.html, imageSelected: image.selected, imageSrc: image.src, imageAlt: image.alt, description: metadata.description, canonical: metadata.canonical }
+  data metadata = Native.call("legura.spark.presentation", { collection: "posts", slug: post["slug"], excerpt: post["body"], image_src: image.src })
+  require metadata else notFound()
+  return { title: post["title"], body: post["body"], html: rendered.html, imageSelected: image.selected, imageSrc: image.src, imageAlt: image.alt, description: metadata.description, canonical: metadata.canonical, seo_title: metadata.title, robots: metadata.robots, share_title: metadata.share_title, share_description: metadata.share_description, share_url: metadata.share_url, share_type: metadata.share_type, share_image: metadata.share_image, share_card: metadata.share_card }
 }

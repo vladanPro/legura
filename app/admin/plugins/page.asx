@@ -24,14 +24,19 @@ page Plugins() {
             data-active={plugin.enabled}
           >
             <Card>
-              <img
-                class="legura-plugin-preview"
-                src={plugin.preview}
-                alt={plugin.preview_alt}
-                width="1264"
-                height="990"
-                loading="lazy"
-              />
+              <If when={plugin.preview != ""}>
+                <img
+                  class="legura-plugin-preview"
+                  src={plugin.preview}
+                  alt={plugin.preview_alt}
+                  width="1264"
+                  height="990"
+                  loading="lazy"
+                />
+              </If>
+              <If when={plugin.preview == ""}>
+                <p class="legura-hint">Preview image coming soon.</p>
+              </If>
               <div class="legura-plugin-heading">
                 <h2 class="ax-card__title">{plugin.title}</h2>
                 <If when={plugin.enabled}>
@@ -97,7 +102,7 @@ page Plugins() {
           </section>
         </Each>
       </div>
-      <p>Disabling hides editing and rejects editor actions. Saved drafts and published layouts are kept. Published pages remain visible.</p>
+      <p>Disabling hides plugin editing and rejects its actions. Saved content and settings are kept. Published pages remain visible.</p>
     </AdminFrame>
   }
 }

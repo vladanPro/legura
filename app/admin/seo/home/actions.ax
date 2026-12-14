@@ -1,0 +1,8 @@
+action SaveSparkHomeSettings(title: String = "", description: String = "") {
+  require Auth.subject else forbidden()
+  data saved = Native.call("legura.spark.home_save", { actor_id: Auth.subject, title: input.title, description: input.description })
+  require saved.authorized else forbidden()
+  require saved.available else notFound()
+  require saved.valid else invalid(saved.errors)
+  return redirect("/admin/seo/home")
+}

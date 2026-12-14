@@ -24,13 +24,22 @@ const BUILTIN_PLUGINS: &[PluginDefinition] = &[PluginDefinition {
     permissions: "Administrators can activate this tool. Administrators and Editors can edit page layouts. Subscribers cannot use the editor.",
     preview: "/plugins/bricktory-preview.jpg",
     preview_alt: "Bricktory workspace with Heading and Text blocks beside the live page preview",
+}, PluginDefinition {
+    id: "spark",
+    title: "Spark SEO",
+    description: "Set search titles and descriptions for the homepage, posts and pages.",
+    workspace: "/admin/seo",
+    details: "Save an optional SEO title and description for the homepage, an existing post or a page. Blank fields inherit defaults. Spark adds social sharing metadata for posts and pages and serves /sitemap.xml when the public Site address is configured. Noindex excludes a post or page from the sitemap and asks search engines not to index it; it does not make that content private.",
+    permissions: "Administrators activate Spark and manage homepage SEO. Active Administrators and Editors can edit SEO for posts and pages. Subscribers cannot read or change these settings.",
+    preview: "",
+    preview_alt: "",
 }];
 
 fn is_known(id: &str) -> bool {
     BUILTIN_PLUGINS.iter().any(|plugin| plugin.id == id)
 }
 
-fn plugin_enabled(db: &Connection, id: &str, fallback: bool) -> rusqlite::Result<bool> {
+pub(crate) fn plugin_enabled(db: &Connection, id: &str, fallback: bool) -> rusqlite::Result<bool> {
     db.query_row(
         "SELECT enabled FROM legura_plugins WHERE id=?1",
         [id],
@@ -167,7 +176,9 @@ mod tests {
         ))?;
         let initial = catalog(&db, false)?;
         assert_eq!(initial.legura_version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(initial.entries.len(), 1);
+        assert_eq!(initial.entries.len(), 2);
+        assert_eq!(initial.entries[1].id, "spark");
+        assert!(!initial.entries[1].enabled);
         let entry = &initial.entries[0];
         assert_eq!(entry.id, "bricktory");
         assert_eq!(entry.title, "Bricktory");

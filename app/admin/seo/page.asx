@@ -1,0 +1,29 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { Card } from "@axonyx/ui/foundry/Card"
+
+page SparkSeo() {
+  data enabled: Bool = loadSparkEnabled()
+  data showAdmin: Bool = loadContentAdminControls()
+  data showBricktory: Bool = loadBricktoryEnabled()
+  return ASX {
+    <AdminFrame section="plugins" showAdmin={showAdmin} showBricktory={showBricktory}>
+      <Card title="Spark SEO">
+        <If when={enabled}>
+          <If when={showAdmin}>
+            <a href="/admin/seo/home">Edit homepage SEO</a>
+          </If>
+          <p>Open a saved post or page and choose Spark SEO to set its search title, description and indexing preference.</p>
+          <a href="/admin/posts">Choose a post</a>
+          <a href="/admin/pages">Choose a page</a>
+          <p>Saved titles and descriptions also supply sharing previews. Posts can use their currently published featured image; social platforms may cache an older preview.</p>
+          <p>Configure the public Site address in Settings before opening the sitemap. Drafts, Trash and noindex items are excluded.</p>
+          <a href="/sitemap.xml" target="_blank" rel="noopener">View XML sitemap</a>
+        </If>
+        <If when={!enabled}>
+          <p>Spark SEO is inactive. Ask an administrator to enable it in Plugins.</p>
+        </If>
+        <p>Search engines decide how results appear. Noindex is not access control; use Draft for private content.</p>
+      </Card>
+    </AdminFrame>
+  }
+}

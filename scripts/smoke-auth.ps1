@@ -163,6 +163,8 @@ try {
     $configPath = Join-Path $fixture "Axonyx.toml"
     $config = [IO.File]::ReadAllText($configPath)
     if (!$config.Contains('max_body_bytes = "64kb"')) { throw "Media proof requires the product's 64 KiB default" }
+  }
+  if ($Media -or $PostsTableAegis) {
     $mediaRoot = Join-Path $fixture "private-media"
     New-Item -ItemType Directory -Path $mediaRoot | Out-Null
   }
@@ -243,12 +245,12 @@ try {
   $env:AX_SECRET_SESSION_COOKIE_SECURE = "false"
   $env:AXONYX_HOST = "127.0.0.1"
   $env:AXONYX_PORT = "$Port"
-  if ($Media) {
+  if ($Media -or $PostsTableAegis) {
     $env:AX_SECRET_MEDIA_DRIVER = 'local'
     $env:AX_SECRET_MEDIA_ROOT = $mediaRoot
     $env:AX_SECRET_MEDIA_STORE_ID = 'local-media'
-    $env:CARGO_TARGET_DIR = Join-Path $fixture 'target'
   }
+  if ($Media) { $env:CARGO_TARGET_DIR = Join-Path $fixture 'target' }
   Invoke-Ax -Arguments @("db", "migrate")
   Invoke-Ax -Arguments @("db", "pull")
   if ($RefreshSchema) {
@@ -384,18 +386,54 @@ try {
     Invoke-Request -Path $pluginAction -Method POST -Body "plugin=bricktory&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
     $draft = Invoke-Request -Path "/admin/bricktory/$pageId" -Headers @{ Cookie = $cookie }
     if (!$draft.Body.Contains("Plugin published layout")) { throw "Re-enabling lost the saved draft" }
+    $seoPath = "/admin/seo/pages/$pageId"
+    Invoke-Request -Path '/sitemap.xml' -Status 404 | Out-Null
+    $seoAction = "/__axonyx/action?path=$([Uri]::EscapeDataString($seoPath))&name=SaveSparkSettings"
+    Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $seoPath -Status 403 | Out-Null
+    $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
+    if (!$seoPage.Body.Contains('Save SEO settings') -or !$seoPage.Body.Contains('name="noindex"')) { throw 'Spark settings form is missing' }
+    $seoTitle = '<Spark> & "search"'
+    $seoBody = "collection=pages&id=$pageId&title=$([Uri]::EscapeDataString($seoTitle))&description=Spark+description&noindex=1"
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers @{ Cookie = $cookie; Origin = $baseUrl; Accept = 'text/html' } -Status 403 | Out-Null
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers $sessionProof -Status 303 | Out-Null
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    $seoHead = ($seoPublic.Body -split '</head>')[0]
+    $renderedTitle = [Net.WebUtility]::HtmlDecode([regex]::Match($seoHead, '<title>(.*?)</title>').Groups[1].Value)
+    if ($renderedTitle -ne $seoTitle -or !$seoHead.Contains('Spark description') -or !$seoHead.Contains('noindex, follow') -or ([regex]::Matches($seoHead, '<title>').Count -ne 1)) { throw 'Spark public head is missing, duplicated or incorrectly escaped' }
+    $invalidSeo = "collection=pages&id=$pageId&title=$('x' * 161)&description=Retained+input&noindex=0"
+    $invalidResponse = Invoke-Request -Path $seoAction -Method POST -Body $invalidSeo -Headers $sessionProof -Status 422
+    if (!$invalidResponse.Body.Contains('at most 160') -or !$invalidResponse.Body.Contains('Retained input')) { throw 'Spark native validation did not retain submitted values' }
+    Stop-Fixture
+    Start-Fixture
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    if (!$seoPublic.Body.Contains('Spark description')) { throw 'Spark settings did not survive restart' }
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=false" -Headers $sessionProof -Status 303 | Out-Null
+    Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie } -Status 404 | Out-Null
+    Invoke-Request -Path $seoAction -Method POST -Body $seoBody -Headers $sessionProof -Status 404 | Out-Null
+    $seoPublic = Invoke-Request -Path '/pages/plugin-page'
+    if ($seoPublic.Body.Contains('Spark description') -or $seoPublic.Body.Contains('noindex, follow')) { throw 'Disabled Spark still overrides public metadata' }
+    Invoke-Request -Path $pluginAction -Method POST -Body "plugin=spark&enabled=true" -Headers $sessionProof -Status 303 | Out-Null
+    $seoPage = Invoke-Request -Path $seoPath -Headers @{ Cookie = $cookie }
+    if (!$seoPage.Body.Contains('Spark description')) { throw 'Re-enabling Spark lost saved settings' }
+    . (Join-Path $root 'tests/spark-sharing-http.ps1')
+    . (Join-Path $root 'tests/spark-home-http.ps1')
+    Write-Host 'Spark SEO HTTP passed: native form, CSRF, escaped public head, validation retention, disable fallback and restart persistence.'
     Write-Host "Built-in plugins HTTP passed: CSRF, live activation, route/action guards, publication retention and restart persistence."
   }
   if ($PostsTableAegis) {
     $create = "/__axonyx/action?path=%2Fadmin%2Fposts%2Fnew&name=CreatePost"
     $post = "title=Aegis+table+draft&slug=aegis-table-draft&body=Fixture+body&status=draft"
     Invoke-Request -Path $create -Method POST -Body $post -Headers $sessionProof -Status 303 | Out-Null
+    & $python.Source -c 'import pathlib,struct,sys,zlib; chunk=lambda k,b:struct.pack(">I",len(b))+k+b+struct.pack(">I",zlib.crc32(k+b)); root=pathlib.Path(sys.argv[1]); signature=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,6,0,0,0)); [(root/("spark-"+mode+".png")).write_bytes(signature+chunk(b"IDAT",zlib.compress(bytes([0,red,120,200,255])))+chunk(b"IEND",b"")) for mode,red in (("javascript",70),("native",150))]' $fixture
+    if ($LASTEXITCODE -ne 0) { throw "Cannot create isolated Spark image fixtures" }
     $previousEmail = $env:LEGURA_AEGIS_FIXTURE_EMAIL
     $previousPassword = $env:LEGURA_AEGIS_FIXTURE_PASSWORD
     try {
       $env:LEGURA_AEGIS_FIXTURE_EMAIL = $identity.email
       $env:LEGURA_AEGIS_FIXTURE_PASSWORD = $password
-      & cargo run --locked --manifest-path (Join-Path $root "tests/posts-table-aegis/Cargo.toml") -- $baseUrl
+      & cargo run --locked --manifest-path (Join-Path $root "tests/posts-table-aegis/Cargo.toml") -- $baseUrl $fixture
       if ($LASTEXITCODE -ne 0) { throw "Aegis browser acceptance failed" }
     } finally {
       $env:LEGURA_AEGIS_FIXTURE_EMAIL = $previousEmail
