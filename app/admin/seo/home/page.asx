@@ -1,0 +1,31 @@
+import { AdminFrame } from "@/components/AdminFrame"
+import { SparkSeoFields } from "@/components/SparkSeoFields"
+import { Card } from "@axonyx/ui/foundry/Card"
+
+page HomeSeoSettings() {
+  data seo: SparkSettings = loadSparkHomeSettings()
+  data showBricktory: Bool = loadBricktoryEnabled()
+  return ASX {
+    <AdminFrame section="plugins" showBricktory={showBricktory}>
+      <Card title="Spark SEO: homepage">
+        <p>These settings apply to the site homepage only. They do not change the visible heading or a page's own SEO settings.</p>
+        <form
+          method="post"
+          action={action SaveSparkHomeSettings}
+          class="legura-form"
+          data-ax-retain-fields="title,description"
+        >
+          <SparkSeoFields
+            title={seo.values.title}
+            description={seo.values.description}
+            showIndexing={false}
+            titleHint="Optional. Leave blank to use the site title."
+            descriptionHint="Optional. Leave blank to use the site tagline or the default welcome text."
+          />
+          <button type="submit" class="ax-button" data-variant="primary">Save SEO settings</button>
+          <a href="/admin/seo">Back to Spark SEO</a>
+        </form>
+      </Card>
+    </AdminFrame>
+  }
+}

@@ -65,11 +65,28 @@ continues to recheck publication on every read. Private drafts never acquire a
 public sharing page. Platforms can cache previous previews independently of us.
 
 Disabling removes Spark's sharing tags and sitemap endpoint without deleting
-settings. Homepage-specific SEO and custom social image overrides are not yet
-included. Runtime 0.9.4 supplies bounded XML responses through the complete Binary
+settings. Runtime 0.9.4 supplies bounded XML responses through the complete Binary
 finalization/validation boundary; CLI 0.8.18 dispatches declared backend paths
 outside /api while preserving CSRF admission. Core remains 0.9.1 and no schema
 migration was added here. Runtime 0.9.3 alone is insufficient for compiled XML.
+
+## Homepage SEO
+
+While Spark is active, administrators can open **Spark SEO > Edit homepage SEO**
+and save a title and description for `/`. Empty or whitespace-only fields
+independently fall back to the site title and the site tagline (or the localized
+welcome text when the tagline is empty). The overrides are separate from the SEO
+of any page selected as the homepage; they do not change the visible heading,
+body, chosen homepage, or indexing. Disabling Spark restores these defaults
+without discarding saved overrides. No homepage sharing image is added.
+
+Migration 030 adds a singleton settings table without rewriting migration 029
+or reshaping existing data. Rollback refuses to discard saved homepage overrides;
+clearing both fields in the form removes the override row. The native upgrade
+rehearsal includes homepage SEO in its live archive and restart checks. This
+passed locally on Windows from the published 0.0.10 archive with only migrations
+029 and 030 applied. The restored homepage served the saved title and
+description again after restart.
 
 Verification commands:
 
@@ -126,7 +143,7 @@ demonstrates the shared contract.
 
 1. The Windows and Linux native upgrade gates passed. The local Windows
    rehearsal passed using the checksum-verified published 0.0.10 archive and a
-   native 0.0.11 development candidate. It applied only migration 029, retained
+   native 0.0.11 development candidate before homepage SEO. It applied only migration 029, retained
    existing content, media and Bricktory activation, and verified that Spark
    started disabled. A live backup taken after saving post and page SEO settings
    was restored into a separate installation with a new session key. Admin
@@ -134,8 +151,8 @@ demonstrates the shared contract.
    the old reader rejected the new backup and the source stayed unchanged.
    Reproduce with `python -B scripts/smoke-schema-upgrade.py PRIOR CANDIDATE --spark-upgrade`
    using fresh, unpacked packages. This is not an operator upgrade or publication.
-2. Add deliberate homepage and social image override behavior only after the
-   current post/page paths have passed their complete release gates.
+2. Re-run both platform release gates on the homepage SEO candidate (migrations
+   029 and 030 from 0.0.10). Custom social image overrides remain separate work.
 
 No operator installation is changed by these source tests.
 

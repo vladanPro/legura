@@ -9,6 +9,9 @@ page SparkSeo() {
     <AdminFrame section="plugins" showAdmin={showAdmin} showBricktory={showBricktory}>
       <Card title="Spark SEO">
         <If when={enabled}>
+          <If when={showAdmin}>
+            <a href="/admin/seo/home">Edit homepage SEO</a>
+          </If>
           <p>Open a saved post or page and choose Spark SEO to set its search title, description and indexing preference.</p>
           <a href="/admin/posts">Choose a post</a>
           <a href="/admin/pages">Choose a page</a>

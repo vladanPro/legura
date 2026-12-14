@@ -4,6 +4,16 @@ export type HomePost {
   excerpt: String
 }
 
+export type HomeSeoMetadata {
+  title: String
+  description: String?
+}
+
+export query loadHomeSeoMetadata() -> HomeSeoMetadata {
+  data metadata = Native.call("legura.spark.home_presentation", null)
+  return { title: metadata.title, description: metadata.description }
+}
+
 export query loadHomePosts() -> HomePost[] {
   return db.query("SELECT title, slug, CASE WHEN length(body) > 360 THEN substr(body, 1, 360) || '...' ELSE body END AS excerpt FROM legura_posts WHERE status = 'published' AND trashed = 0 ORDER BY created_at DESC, id DESC LIMIT 1")
 }

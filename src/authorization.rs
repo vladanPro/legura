@@ -59,6 +59,10 @@ pub(crate) fn allows_content(role: &str) -> bool {
     allows(Role::from_database(role), Some(Capability::ManageContent))
 }
 
+pub(crate) fn allows_administration(role: &str) -> bool {
+    allows(Role::from_database(role), Some(Capability::Administer))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AccessCheck {

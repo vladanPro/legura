@@ -12,7 +12,13 @@ fn wait_for(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let deadline = Instant::now() + Duration::from_secs(5);
     let args: Vec<_> = values.iter().map(|value| (*value).into()).collect();
-    while page.evaluate(script, &args)? != true {
+    while page.evaluate(script, &args).map_err(|error| {
+        format!(
+            "Spark browser condition failed at {:?}: {script}: {error}",
+            page.current_url()
+        )
+    })? != true
+    {
         if Instant::now() >= deadline {
             return Err(format!("Spark browser condition timed out: {script}").into());
         }
@@ -27,9 +33,14 @@ fn toggle(
     enabled: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     owner.try_goto(&format!("{base}/admin/plugins"))?;
+    wait_for(
+        owner,
+        "return !!document.querySelector('[data-plugin-id=spark] form')",
+        &[],
+    )?;
     let state = if enabled { "true" } else { "false" };
     if owner.evaluate(
-        "return document.querySelector('[data-plugin-id=spark]').dataset.active",
+        "return document.querySelector('[data-plugin-id=spark]')?.dataset.active",
         &[],
     )? != state
     {
@@ -58,8 +69,15 @@ pub(super) fn check_spark(
         context.base_url,
         image,
     );
+    let reader_url = result.is_err().then(|| reader.current_url());
     let closed = reader.close();
-    result?;
+    result.map_err(|error| {
+        format!(
+            "{error}; owner at {:?}, reader at {:?}",
+            owner.current_url(),
+            reader_url
+        )
+    })?;
     closed?;
     Ok(())
 }
@@ -74,9 +92,15 @@ fn exercise(
 ) -> Result<(), Box<dyn std::error::Error>> {
     owner.set_viewport(1280, 900)?;
     owner.try_goto(&format!("{base}/admin/settings"))?;
-    owner.clear_text("#site_address")?;
-    owner.type_text("#site_address", base)?;
-    owner.try_click("form[action*='name=SaveSiteContact'] button[type=submit]")?;
+    if owner.evaluate(
+        "return document.querySelector('#site_address')?.getAttribute('value')",
+        &[],
+    )? != base
+    {
+        owner.clear_text("#site_address")?;
+        owner.type_text("#site_address", base)?;
+        owner.try_click("form[action*='name=SaveSiteContact'] button[type=submit]")?;
+    }
     wait_for(
         owner,
         "return document.querySelector('#site_address')?.getAttribute('value') === arguments[0]",
@@ -88,6 +112,7 @@ fn exercise(
     owner.try_click("a.legura-post-title")?;
     let edit = owner.current_url()?;
     owner.try_click("a[href^='/admin/seo/posts/']")?;
+    wait_for(owner, "return location.pathname.startsWith('/admin/seo/posts/') && !!document.querySelector('#seo-title')", &[])?;
     let seo = owner.current_url()?;
     let title = format!("<Spark> & \"{mode}\"");
     let description = format!("Saved & escaped {mode} description");
