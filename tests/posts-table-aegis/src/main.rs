@@ -291,9 +291,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &profile_context,
         )?;
         categories::check_categories(&mut page, mode, &output, &profile_context)?;
-        plugins::check_plugins(&mut page, &base_url, javascript, &output)?;
+        plugins::check_plugins(&mut page, &base_url, javascript, &output)
+            .map_err(|error| format!("Plugin catalog browser check ({mode}): {error}"))?;
         let image = Path::new(&fixture).join(format!("spark-{mode}.png"));
-        spark::check_spark(&page, mode, &output, &profile_context, &image)?;
+        spark::check_spark(&page, mode, &output, &profile_context, &image)
+            .map_err(|error| format!("Spark browser check ({mode}): {error}"))?;
         page.try_goto(&admin_url)?;
         page.try_click("form[action*='name=SignOut'] button[type='submit']")?;
         wait_for_url(&page, &login_url)?;
