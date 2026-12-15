@@ -1,4 +1,5 @@
 import { Container } from "@axonyx/ui/foundry/Container"
+import { DinamikPreviewNav } from "@/components/DinamikPreviewNav"
 import { PublicFooter } from "@/components/PublicFooter"
 import { PublicMenu } from "@/components/PublicMenu"
 import { SiteLanguageSwitcher } from "@/components/SiteLanguageSwitcher"
@@ -65,20 +66,25 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
         <a class="legura-skip-link" href="#main-content">{t("public.skip", locale)}</a>
         <Container max="lg">
           <header class="legura-header legura-public-header">
-            <a class="legura-brand" href={"/" + suffix}><img src={icon} alt="" width="36" height="36" />{siteTitle}</a>
+            <If when={theme == "dinamik"}>
+              <DinamikPreviewNav suffix={suffix} />
+            </If>
+            <If when={theme != "dinamik"}>
+              <a class="legura-brand" href={"/" + suffix}><img src={icon} alt="" width="36" height="36" />{siteTitle}</a>
+            </If>
             <If when={tagline != ""}>
               <span>{tagline}</span>
             </If>
             <If when={theme == "default" && headerAssigned == 0 && tagline == ""}>
               <span>{t("public.tagline", locale)}</span>
             </If>
-            <If when={(theme == "legura" || theme == "dinamik") && headerAssigned == 0}>
+            <If when={theme == "legura" && headerAssigned == 0}>
               <nav class="legura-editorial-nav" aria-label={t("public.nav.main", locale)}>
                 <a href={"/" + suffix}>{t("public.home", locale)}</a>
                 <a href={"/posts" + suffix}>{t("public.stories", locale)}</a>
               </nav>
             </If>
-            <If when={hasHeader}>
+            <If when={theme != "dinamik" && hasHeader}>
               <PublicMenu
                 items={headerItems}
                 label={t("public.nav.main", locale)}
@@ -88,13 +94,6 @@ component PublicFrame(theme = "default", finish = "classic", colorMode = "light"
             </If>
             <If when={switcher}>
               <SiteLanguageSwitcher locale={locale} path={currentPath} />
-            </If>
-            <If when={theme == "dinamik"}>
-              <a
-                class="dinamik-shop-link"
-                href="https://dinamikplusrasveta.rs/shop/"
-                lang="sr-Latn"
-              >Prodavnica</a>
             </If>
           </header>
           <div class="legura-main" id="main-content" tabindex="-1">

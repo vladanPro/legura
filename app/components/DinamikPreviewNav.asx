@@ -1,0 +1,18 @@
+component DinamikPreviewNav(suffix = "") {
+  return ASX {
+    <>
+      <a class="dinamik-brand" href={"/" + suffix} lang="sr-Latn">
+        <img
+          src="https://dinamikplusrasveta.rs/wp-content/uploads/2025/08/dinamikplus-logotip-svetli-sajt-3-e1755591622181.png"
+          alt="Dinamik Plus Rasveta"
+        />
+      </a>
+      <nav class="dinamik-nav" aria-label="Glavna navigacija" lang="sr-Latn">
+        <a href={"/" + suffix}>Početna</a>
+        <a href={"/" + suffix + "#dinamik-about"}>O nama</a>
+        <a href={"/" + suffix + "#dinamik-contact"}>Kontakt</a>
+        <a class="dinamik-shop-link" href="https://dinamikplusrasveta.rs/shop/">Prodavnica</a>
+      </nav>
+    </>
+  }
+}

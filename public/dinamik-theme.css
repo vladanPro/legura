@@ -41,6 +41,41 @@
   flex-wrap: wrap;
 }
 
+.dinamik-brand {
+  display: inline-flex;
+  align-items: center;
+  padding-block: .35rem;
+}
+
+.dinamik-brand img {
+  display: block;
+  width: min(12rem, 72vw);
+  height: 3.25rem;
+  object-fit: contain;
+}
+
+[data-foundry-mode="dark"] .dinamik-brand {
+  padding-inline: .55rem;
+  background: #fff;
+}
+
+.dinamik-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem clamp(.65rem, 2vw, 1.5rem);
+}
+
+.dinamik-nav a:not(.dinamik-shop-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--dinamik-link);
+  font-weight: 700;
+  text-underline-offset: .2em;
+}
+
 .legura-public[data-legura-public-theme="dinamik"] .dinamik-shop-link {
   display: inline-flex;
   align-items: center;

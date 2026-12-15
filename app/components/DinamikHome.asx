@@ -40,7 +40,7 @@ component DinamikHome(shop = "https://dinamikplusrasveta.rs", media = "https://d
           <h2 id="dinamik-about">Od ideje do svetla.</h2>
           <p>Rasveta, LED oprema i elektromaterijal na jednom mestu.</p>
         </div>
-        <div>
+        <div id="dinamik-contact">
           <p class="dinamik-eyebrow">KONTAKT</p>
           <address>
             Vidikovački venac 75V, Beograd<br />
