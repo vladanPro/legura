@@ -31,6 +31,14 @@ its independent Light/Dark preference. The appearance script and picker target
 only `.legura-app`, never `.legura-public`. A saved backoffice Dark preference
 must not change the public frame, even in the same browser session.
 
+**Dinamik Plus** is a built-in showroom theme, selectable under Appearance.
+The branded landing appears on the default homepage; selecting a published
+page in Customize takes precedence. Menus, editable site identity, blog and
+published pages remain Legura-owned. Product links go to the existing external
+WooCommerce shop and the demonstration photos reference its public media.
+There is no product sync, cart, checkout or Sterling dependency. Switch to
+another built-in theme before downgrading to a version without Dinamik.
+
 This is one operator-facing theme choice that bundles layout and Foundry
 tokens, not merely a palette switch. It is not a theme installer: there is no
 upload, marketplace, arbitrary CSS execution or public theme switcher. Public

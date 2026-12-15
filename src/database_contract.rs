@@ -155,6 +155,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261214000000_030_spark_home_seo/up.sql"),
         include_str!("../db/migrations/20261214000000_030_spark_home_seo/down.sql"),
     ),
+    (
+        "20261215000000_031",
+        include_str!("../db/migrations/20261215000000_031_dinamik_theme/up.sql"),
+        include_str!("../db/migrations/20261215000000_031_dinamik_theme/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -202,6 +207,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261212000000_028" => "plugins",
                 "20261213000000_029" => "spark_seo",
                 "20261214000000_030" => "spark_home_seo",
+                "20261215000000_031" => "dinamik_theme",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -255,7 +261,8 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
         ensure!(
             id == 1
                 && (matches!(theme.as_str(), "default" | "editorial")
-                    || (count >= 21 && theme == "legura")),
+                    || (count >= 21 && theme == "legura")
+                    || (count >= 31 && theme == "dinamik")),
             "invalid public theme"
         );
     }
@@ -835,6 +842,41 @@ mod tests {
         tx.commit()?;
         assert!(schema(&db)? == previous_schema);
         assert_eq!(appearance(&db)?, ["editorial", "dark", "gold"]);
+        Ok(())
+    }
+
+    #[test]
+    fn dinamik_migration_preserves_homepage_and_rejects_active_downgrade() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        for (_, up, _) in &MIGRATIONS[..30] {
+            db.execute_batch(up)?;
+        }
+        let previous_schema = schema(&db)?;
+        db.execute_batch(
+            "INSERT INTO legura_pages(id, title, slug, body, status, trashed)
+             VALUES ('home', 'Home', 'home', 'Content', 'published', 0);
+             UPDATE legura_public_theme SET theme='legura', color_mode='dark',
+                 palette='gold', homepage_page_id='home'",
+        )?;
+        let (_, up, down) = MIGRATIONS[30];
+        db.execute_batch(up)?;
+        let settings = |db: &Connection| -> rusqlite::Result<[String; 4]> {
+            db.query_row(
+                "SELECT theme, color_mode, palette, homepage_page_id FROM legura_public_theme",
+                [],
+                |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?]),
+            )
+        };
+        assert_eq!(settings(&db)?, ["legura", "dark", "gold", "home"]);
+        db.execute_batch("UPDATE legura_public_theme SET theme='dinamik'")?;
+        let tx = db.transaction()?;
+        assert!(tx.execute_batch(down).is_err());
+        tx.rollback()?;
+        assert_eq!(settings(&db)?, ["dinamik", "dark", "gold", "home"]);
+        db.execute_batch("UPDATE legura_public_theme SET theme='legura'")?;
+        db.execute_batch(down)?;
+        assert_eq!(settings(&db)?, ["legura", "dark", "gold", "home"]);
+        assert_eq!(schema(&db)?, previous_schema);
         Ok(())
     }
 }

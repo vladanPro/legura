@@ -6,6 +6,7 @@ page RootLayout() {
       <Title>Legura CMS</Title>
       <Script src="/appearance.js" />
       <Link rel="stylesheet" href="/legura.css" />
+      <Link rel="stylesheet" href="/dinamik-theme.css" />
     </Head>
     <Slot />
   }

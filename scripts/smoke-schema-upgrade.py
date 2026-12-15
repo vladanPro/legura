@@ -605,12 +605,14 @@ SPARK_MIGRATIONS = [
     ("20261213000000_029", "spark_seo"),
     ("20261214000000_030", "spark_home_seo"),
 ]
+DINAMIK_MIGRATION = ("20261215000000_031", "dinamik_theme")
 LATER_MIGRATIONS = [
     ("20261206000000_025", "bricktory_drafts"),
     ("20261206010000_026", "bricktory_publications"),
     ("20261206020000_027", "blank_home_menu"),
     ("20261212000000_028", "plugins"),
     *SPARK_MIGRATIONS,
+    DINAMIK_MIGRATION,
 ]
 
 
@@ -748,10 +750,11 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
         assert [entry[:2] for entry in current_history[len(prior_history):]] == [
             ("20261212000000_028", "plugins"),
             *SPARK_MIGRATIONS,
-        ], "Plugin upgrade must apply only the plugin and Spark settings migrations"
+            DINAMIK_MIGRATION,
+        ], "Unexpected plugin upgrade migration history"
     if spark_upgrade:
-        assert [entry[:2] for entry in current_history[len(prior_history):]] == SPARK_MIGRATIONS, (
-            "Spark upgrade must apply only migrations 029 and 030"
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == [*SPARK_MIGRATIONS, DINAMIK_MIGRATION], (
+            "Unexpected migration history when upgrading from 0.0.10"
         )
     if released_pilot:
         assert any(

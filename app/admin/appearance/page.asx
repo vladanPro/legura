@@ -65,6 +65,20 @@ page Appearance() {
             </form>
           </If>
         </Card>
+        <Card>
+          <PublicThemeCardHeader title="Dinamik Plus" active={appearance.theme == "dinamik"} />
+          <div class="legura-dinamik-swatch" aria-hidden="true">
+            <span>DINAMIK PLUS / RASVETA</span>
+            <strong>Svetlo za svaki prostor.</strong>
+          </div>
+          <p>A blue, photo-led showroom with links to the existing Dinamik Plus shop.</p>
+          <If when={appearance.theme != "dinamik"}>
+            <form method="post" action={action SelectPublicTheme}>
+              <input type="hidden" name="theme" value="dinamik" />
+              <Button type="submit" variant="secondary">Activate Dinamik Plus</Button>
+            </form>
+          </If>
+        </Card>
       </div>
       <p class="legura-hint">Signed in as {administrator.email}. These themes ship with Legura; uploading third-party themes is not available yet.</p>
     </AdminFrame>

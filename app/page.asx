@@ -1,4 +1,5 @@
 import { Copy } from "@axonyx/ui/foundry/Copy"
+import { DinamikHome } from "@/components/DinamikHome"
 import { PublicFrame } from "@/components/PublicFrame"
 import { SitePageStory } from "@/components/SitePageStory"
 
@@ -45,15 +46,20 @@ page Home() {
         />
       </If>
       <If when={homepage.id == ""}>
-        <section aria-labelledby="legura-home-title">
-          <h1 id="legura-home-title">{identity.title}</h1>
-          <If when={identity.tagline == ""}>
-            <Copy>{homeIntro}</Copy>
-          </If>
-          <If when={identity.tagline != ""}>
-            <Copy>{identity.tagline}</Copy>
-          </If>
-        </section>
+        <If when={appearance.theme == "dinamik"}>
+          <DinamikHome />
+        </If>
+        <If when={appearance.theme != "dinamik"}>
+          <section aria-labelledby="legura-home-title">
+            <h1 id="legura-home-title">{identity.title}</h1>
+            <If when={identity.tagline == ""}>
+              <Copy>{homeIntro}</Copy>
+            </If>
+            <If when={identity.tagline != ""}>
+              <Copy>{identity.tagline}</Copy>
+            </If>
+          </section>
+        </If>
         <Each items={posts} as="post">
           <article class="legura-story legura-home-post" lang={contentLanguage}>
             <h2>

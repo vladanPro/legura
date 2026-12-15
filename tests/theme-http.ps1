@@ -19,7 +19,7 @@ function Assert-Favicon {
 function Assert-PublicTheme {
   param([string]$Expected, [string]$Mode = 'light', [string]$Palette = '')
   if (!$Palette) { $Palette = if ($Expected -in @('editorial', 'legura')) { 'bronze' } else { 'silver' } }
-  $finish = @{ default = 'classic'; editorial = 'alloy'; legura = 'legura' }[$Expected]
+  $finish = @{ default = 'classic'; editorial = 'alloy'; legura = 'legura'; dinamik = 'classic' }[$Expected]
   foreach ($path in @('/', '/posts', '/categories')) {
     $response = Invoke-Request -Path $path
     if (!$response.Body.Contains('data-legura-public-theme="' + $Expected + '"')) {
@@ -120,8 +120,24 @@ Stop-Fixture
 Start-Fixture
 Assert-PublicTheme -Expected 'legura'
 $sessionProof = Get-Proof -Cookie $cookie
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=dinamik' -Headers (Get-Proof) -Status 403 | Out-Null
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=dinamik' -Headers $sessionProof -Status 303 | Out-Null
+Assert-PublicTheme -Expected 'dinamik'
+$dinamikHome = (Invoke-Request -Path '/').Body
+$dinamikAdmin = (Invoke-Request -Path '/admin/appearance' -Headers @{ Cookie = $cookie }).Body
+if (!$dinamikHome.Contains('id="dinamik-title"') -or !$dinamikHome.Contains('https://dinamikplusrasveta.rs/shop/') -or
+    (Invoke-Request -Path '/posts').Body.Contains('id="dinamik-title"') -or
+    $dinamikAdmin.Contains('Activate Dinamik Plus') -or $dinamikAdmin.Contains('data-legura-public-theme="dinamik"')) {
+  throw 'Dinamik did not render its public landing and active card independently of the admin'
+}
+Invoke-Request -Path '/dinamik-theme.css' | Out-Null
+Stop-Fixture
+Start-Fixture
+Assert-PublicTheme -Expected 'dinamik'
+$sessionProof = Get-Proof -Cookie $cookie
 Invoke-Request -Path $themeAction -Method POST -Body 'theme=default' -Headers $sessionProof -Status 303 | Out-Null
 Assert-PublicTheme -Expected 'default'
+if ((Invoke-Request -Path '/').Body.Contains('id="dinamik-title"')) { throw 'Dinamik landing leaked into Classic' }
 $homepageFixture = @'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
@@ -171,7 +187,7 @@ if ($customizer.Body -notmatch 'class="legura-theme-preview__headline">\s*Latest
 Invoke-Request -Path $homepageAction -Method POST -Body 'page_id=' -Headers $sessionProof -Status 303 | Out-Null
 & $python.Source -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute("SELECT homepage_page_id FROM legura_public_theme WHERE id=1").fetchone() == (None,); d.execute("DELETE FROM legura_pages WHERE id IN (?, ?, ?)", ("homepage-proof", "draft-proof", "trash-proof")); d.execute("DELETE FROM legura_posts WHERE id = ?", ("latest-proof",)); d.commit()' $db
 if ($LASTEXITCODE -ne 0) { throw 'Latest posts did not clear the selected page' }
-Write-Host 'Legura public themes HTTP passed: Classic, Alloy, Legura, authorization, CSRF, independent overrides and restart persistence.'
+Write-Host 'Legura public themes HTTP passed: Classic, Alloy, Legura, Dinamik, authorization, CSRF, independent overrides and restart persistence.'
 Write-Host 'Legura Customize HTTP passed: published homepage selection, restart persistence, safe fallback and reset.'
 $contactForm = 'legura_url=https%3A%2F%2Fadmin.example.test&site_address=https%3A%2F%2Fpublic.example.test&admin_email=fixture-contact%40example.test'
 $identityForm = 'site_title=Workshop+journal&tagline=Built+in+Legura&site_icon=%2Fassets%2Fworkshop-icon.png'

@@ -1,0 +1,54 @@
+component DinamikHome(shop = "https://dinamikplusrasveta.rs", media = "https://dinamikplusrasveta.rs/wp-content/uploads/2025/10/") {
+  return ASX {
+    <div class="dinamik-home" lang="sr-Latn">
+      <section class="dinamik-hero" aria-labelledby="dinamik-title">
+        <div>
+          <p class="dinamik-eyebrow">DINAMIK PLUS / BEOGRAD</p>
+          <h1 id="dinamik-title">Svetlo za svaki <em>prostor.</em></h1>
+          <p>Od visilice iznad stola do rasvete za dvorište. Pronađite rasvetu i elektromaterijal za svoj dom ili projekat.</p>
+          <div class="dinamik-actions">
+            <a class="dinamik-shop-link" href={shop + "/shop/"}>Pogledaj prodavnicu</a>
+            <a href="#dinamik-ponuda">Istražite ponudu</a>
+          </div>
+        </div>
+        <figure class="dinamik-feature">
+          <img src={media + "72189-e.jpg"} alt="" width="960" height="720" fetchpriority="high" />
+          <figcaption>01 / INSPIRACIJA <span>Rasveta u prostoru</span></figcaption>
+        </figure>
+      </section>
+      <section id="dinamik-ponuda" aria-labelledby="dinamik-offer">
+        <p class="dinamik-eyebrow">ISTRAŽITE ASORTIMAN</p>
+        <h2 id="dinamik-offer">Naša ponuda</h2>
+        <div class="dinamik-categories">
+          <a href={shop + "/product-category/unutrasnja-rasveta/"}>
+            <img src={media + "75021-e.jpg"} alt="" width="640" height="400" loading="lazy" />
+            <strong>Unutrašnja rasveta</strong>
+          </a>
+          <a href={shop + "/product-category/spoljna-rasveta/"}>
+            <img src={media + "77128-e.jpg"} alt="" width="640" height="400" loading="lazy" />
+            <strong>Spoljna rasveta</strong>
+          </a>
+          <a href={shop + "/product-category/elektromaterijal/"}>
+            <div class="dinamik-equipment" aria-hidden="true"></div>
+            <strong>Elektromaterijal</strong>
+          </a>
+        </div>
+      </section>
+      <section class="dinamik-about" aria-labelledby="dinamik-about">
+        <div>
+          <p class="dinamik-eyebrow">O NAMA</p>
+          <h2 id="dinamik-about">Od ideje do svetla.</h2>
+          <p>Rasveta, LED oprema i elektromaterijal na jednom mestu.</p>
+        </div>
+        <div>
+          <p class="dinamik-eyebrow">KONTAKT</p>
+          <address>
+            Vidikovački venac 75V, Beograd<br />
+            <a href="tel:+381112341581">+381 11 2341 581</a>
+          </address>
+          <a href={shop + "/contact/"}>Kontakt i radno vreme</a>
+        </div>
+      </section>
+    </div>
+  }
+}
