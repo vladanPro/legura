@@ -1,4 +1,5 @@
 /target/
+/.render-tools/
 /tests/native-content/target/
 /dist/
 /node_modules/

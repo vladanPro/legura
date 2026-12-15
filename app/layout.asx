@@ -4,6 +4,7 @@ page RootLayout() {
   return ASX {
     <Head>
       <Title>Legura CMS</Title>
+      <Meta name="robots" content="noindex, nofollow" />
       <Script src="/appearance.js" />
       <Link rel="stylesheet" href="/legura.css" />
       <Link rel="stylesheet" href="/dinamik-theme.css" />
