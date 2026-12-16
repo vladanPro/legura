@@ -7,6 +7,7 @@ import { Select } from "@axonyx/ui/foundry/Select"
 
 page EditSitePage() {
   data entry: SitePage = loadSitePage(params.id)
+  data presentation: PagePresentation = loadPagePresentation(params.id)
   data showAdmin: Bool = loadContentAdminControls()
   data showBricktory: Bool = loadBricktoryEnabled()
   data showSpark: Bool = loadSparkEnabled()
@@ -41,10 +42,7 @@ page EditSitePage() {
           </div>
         </form>
         <nav class="legura-links" aria-label="Page management">
-          <If when={showBricktory}>
-            <a href={"/admin/bricktory/" + entry.id}>Edit with Bricktory</a>
-          </If>
-          <a href={"/admin/pages/" + entry.id + "/preview"}>Preview saved page</a>
+          <a href={"/admin/pages/" + entry.id + "/preview"}>Preview saved standard content</a>
           <If when={entry.status == "published"}>
             <a href={"/pages/" + entry.slug}>View public page</a>
           </If>
@@ -53,6 +51,53 @@ page EditSitePage() {
           <input type="hidden" name="id" value={entry.id} />
           <p>Moving this page to Trash hides it from the site and its menus.</p>
           <button type="submit" class="ax-button" data-variant="secondary">Move to Trash</button>
+        </form>
+      </Card>
+      <Card title="Page presentation">
+        <If when={entry.status != "published"}>
+          <p>Not published.</p>
+        </If>
+        <If when={entry.status == "published" && presentation.bricktory_published}>
+          <p>Published content: Bricktory. Editing the standard body will not replace this layout.</p>
+        </If>
+        <If when={entry.status == "published" && !presentation.bricktory_published}>
+          <p>Published content: Legura editor.</p>
+        </If>
+        <If when={showBricktory}>
+          <details>
+            <summary>Edit with</summary>
+            <p>Legura editor (current)</p>
+            <a href={"/admin/bricktory/" + entry.id}>Edit with Bricktory</a>
+          </details>
+        </If>
+        <p>
+          Applied layout: <strong>{presentation.layout}</strong> ({presentation.source}).
+        </p>
+        <If when={entry.layout_id == "wide" && !presentation.supports_wide}>
+          <p>The saved Wide layout is unavailable in the active theme. The page uses the theme default for now.</p>
+        </If>
+        <form method="post" action={action SetPageLayout} class="legura-form">
+          <input type="hidden" name="id" value={entry.id} />
+          <Field htmlFor="page-layout">
+            <FieldLabel htmlFor="page-layout">Page layout</FieldLabel>
+            <Select id="page-layout" name="layout" describedBy="page-layout-error">
+              <option value="inherit" selected={entry.layout_id == "inherit"}>Inherit theme layout</option>
+              <option value="standard" selected={entry.layout_id == "standard"}>Standard</option>
+              <If when={presentation.supports_wide}>
+                <option value="wide" selected={entry.layout_id == "wide"}>Wide</option>
+              </If>
+              <If when={entry.layout_id == "wide" && !presentation.supports_wide}>
+                <option value="wide" selected disabled>Wide (unavailable)</option>
+              </If>
+            </Select>
+            <p
+              id="page-layout-error"
+              class="ax-field__error"
+              data-ax-field-error="layout"
+              aria-live="polite"
+            ></p>
+          </Field>
+          <button type="submit" class="ax-button" data-variant="secondary">Save layout</button>
         </form>
       </Card>
       <If when={showSpark}>

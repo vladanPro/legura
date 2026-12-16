@@ -34,6 +34,28 @@ export type SitePage {
   slug: String
   body: String
   status: String
+  layout_id: String
+}
+
+export type PagePresentation {
+  layout: String
+  source: String
+  supports_wide: Bool
+  bricktory_published: Bool
+}
+
+export query loadPagePresentation(id: String) -> PagePresentation {
+  require Auth.subject else forbidden()
+  data actor = db.legura_users.where({ id: Auth.subject, status: "active" }).first()
+  require actor else forbidden()
+  data allowed = Native.call("legura.auth.allows", { role: actor["role"], capability: "manage_content" })
+  require allowed else forbidden()
+  data rows = db.query("SELECT p.layout_id, t.theme, COALESCE(pub.document, '') AS document FROM legura_pages AS p JOIN legura_public_theme AS t ON t.id = 1 LEFT JOIN legura_bricktory_publications AS pub ON pub.page_id = p.id WHERE p.id = ? AND p.trashed = 0", input.id)
+  data page = rows[0]
+  require page else notFound()
+  data resolved = Native.call("legura.pages.resolve_layout", { theme: page["theme"], requested: page["layout_id"] })
+  data content = Native.call("legura.bricktory.public_layout", { document: page["document"], fallback: "" })
+  return { layout: resolved.layout, source: resolved.source, supports_wide: resolved.supports_wide, bricktory_published: content.blocks.length > 0 }
 }
 
 export query loadSitePage(id: String) -> SitePage {

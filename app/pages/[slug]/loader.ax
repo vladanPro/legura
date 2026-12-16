@@ -2,6 +2,7 @@ export type PublishedSitePage {
   title: String
   body: String
   blocks: BricktoryPublicBlock[]
+  page_layout: String
   description?: String
   canonical?: String
   seo_title: String
@@ -15,11 +16,12 @@ export type PublishedSitePage {
 }
 
 export query loadPublishedSitePage(slug: String) -> PublishedSitePage {
-  data rows = db.query("SELECT page.title, page.slug, page.body, COALESCE(pub.document, '') AS document FROM legura_pages AS page LEFT JOIN legura_bricktory_publications AS pub ON pub.page_id = page.id WHERE page.slug = ? AND page.status = 'published' AND page.trashed = 0", input.slug)
+  data rows = db.query("SELECT page.title, page.slug, page.body, page.layout_id, theme.theme, COALESCE(pub.document, '') AS document FROM legura_pages AS page LEFT JOIN legura_bricktory_publications AS pub ON pub.page_id = page.id JOIN legura_public_theme AS theme ON theme.id = 1 WHERE page.slug = ? AND page.status = 'published' AND page.trashed = 0", input.slug)
   data entry = rows[0]
   require entry else notFound()
   data layout = Native.call("legura.bricktory.public_layout", { document: entry["document"], fallback: entry["body"] })
   data metadata = Native.call("legura.spark.presentation", { collection: "pages", slug: entry["slug"], excerpt: layout.excerpt })
   require metadata else notFound()
-  return { title: entry["title"], body: entry["body"], blocks: layout.blocks, description: metadata.description, canonical: metadata.canonical, seo_title: metadata.title, robots: metadata.robots, share_title: metadata.share_title, share_description: metadata.share_description, share_url: metadata.share_url, share_type: metadata.share_type, share_image: metadata.share_image, share_card: metadata.share_card }
+  data resolved = Native.call("legura.pages.resolve_layout", { theme: entry["theme"], requested: entry["layout_id"] })
+  return { title: entry["title"], body: entry["body"], blocks: layout.blocks, page_layout: resolved.layout, description: metadata.description, canonical: metadata.canonical, seo_title: metadata.title, robots: metadata.robots, share_title: metadata.share_title, share_description: metadata.share_description, share_url: metadata.share_url, share_type: metadata.share_type, share_image: metadata.share_image, share_card: metadata.share_card }
 }

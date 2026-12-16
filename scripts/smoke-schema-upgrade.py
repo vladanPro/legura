@@ -58,7 +58,10 @@ def content_snapshot(path):
             "AND name NOT IN ('legura_plugins','legura_post_seo','legura_page_seo','legura_home_seo') ORDER BY name"
         ).fetchall()
         return {
-            name: sorted(db.execute('SELECT * FROM "' + name.replace('"', '""') + '"').fetchall(), key=repr)
+            name: sorted(db.execute(
+                "SELECT id,title,slug,body,status,trashed FROM legura_pages"
+                if name == "legura_pages" else 'SELECT * FROM "' + name.replace('"', '""') + '"'
+            ).fetchall(), key=repr)
             for (name,) in tables
         }
 
@@ -606,6 +609,7 @@ SPARK_MIGRATIONS = [
     ("20261214000000_030", "spark_home_seo"),
 ]
 DINAMIK_MIGRATION = ("20261215000000_031", "dinamik_theme")
+PAGE_LAYOUT_MIGRATION = ("20261216000000_032", "page_layout")
 LATER_MIGRATIONS = [
     ("20261206000000_025", "bricktory_drafts"),
     ("20261206010000_026", "bricktory_publications"),
@@ -613,6 +617,7 @@ LATER_MIGRATIONS = [
     ("20261212000000_028", "plugins"),
     *SPARK_MIGRATIONS,
     DINAMIK_MIGRATION,
+    PAGE_LAYOUT_MIGRATION,
 ]
 
 
@@ -751,9 +756,12 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
             ("20261212000000_028", "plugins"),
             *SPARK_MIGRATIONS,
             DINAMIK_MIGRATION,
+            PAGE_LAYOUT_MIGRATION,
         ], "Unexpected plugin upgrade migration history"
     if spark_upgrade:
-        assert [entry[:2] for entry in current_history[len(prior_history):]] == [*SPARK_MIGRATIONS, DINAMIK_MIGRATION], (
+        assert [entry[:2] for entry in current_history[len(prior_history):]] == [
+            *SPARK_MIGRATIONS, DINAMIK_MIGRATION, PAGE_LAYOUT_MIGRATION,
+        ], (
             "Unexpected migration history when upgrading from 0.0.10"
         )
     if released_pilot:
@@ -775,6 +783,10 @@ def rehearse(prior_package, candidate_package, root, port, released_pilot=False,
     recovery = workspace / "verified-recovery"
     fixture.maintenance(candidate, "upgrade-preflight", candidate, migrated, recovery)
     assert migration_history(recovery / "database.sqlite") == current_history, "Rehearsed migration history differs from the candidate"
+    if plugins_upgrade or spark_upgrade:
+        upgraded_database = recovery / "database.sqlite"
+        with closing(sqlite3.connect(f"{upgraded_database.as_uri()}?mode=ro", uri=True)) as db:
+            assert not db.execute("SELECT 1 FROM legura_pages WHERE layout_id <> 'inherit'").fetchone()
     assert not (candidate / ".env").exists(), "Preflight configured the candidate"
     fixture.maintenance(candidate, "config-recovery", migrated, recovery, candidate, "local-http")
     assert settings(candidate / ".env")["AX_SECRET_SESSION_KEY"] != settings(prior / ".env")["AX_SECRET_SESSION_KEY"]

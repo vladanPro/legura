@@ -170,6 +170,52 @@ $homepageResponse = Invoke-Request -Path '/'
 if (!$homepageResponse.Body.Contains('Homepage public body') -or $homepageResponse.Body.Contains('Latest post fixture')) {
   throw 'Selected page was not rendered as the homepage'
 }
+$layoutAction = '/__axonyx/action?path=%2Fadmin%2Fpages%2Fhomepage-proof%2Fedit&name=SetPageLayout'
+$pageEdit = '/admin/pages/homepage-proof/edit'
+$pageRoute = '/pages/homepage-proof'
+Invoke-Request -Path $layoutAction -Method POST -Body 'id=homepage-proof&layout=wide' -Headers (Get-Proof) -Status 403 | Out-Null
+Invoke-Request -Path $layoutAction -Method POST -Body 'id=homepage-proof&layout=wide' -Headers $sessionProof -Status 422 | Out-Null
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=dinamik' -Headers $sessionProof -Status 303 | Out-Null
+if (!(Invoke-Request -Path '/').Body.Contains('data-page-layout="wide"')) { throw 'Dinamik default was not inherited' }
+Invoke-Request -Path $layoutAction -Method POST -Body 'id=homepage-proof&layout=standard' -Headers $sessionProof -Status 303 | Out-Null
+if (!(Invoke-Request -Path '/').Body.Contains('data-page-layout="standard"')) { throw 'Explicit page layout did not override the Dinamik default' }
+Invoke-Request -Path $layoutAction -Method POST -Body 'id=homepage-proof&layout=wide' -Headers $sessionProof -Status 303 | Out-Null
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=default' -Headers $sessionProof -Status 303 | Out-Null
+$fallbackHome = (Invoke-Request -Path '/').Body
+$editor = (Invoke-Request -Path $pageEdit -Headers @{ Cookie = $cookie }).Body
+if (!$fallbackHome.Contains('data-page-layout="standard"') -or !$editor.Contains('The saved Wide layout is unavailable') -or
+    !$editor.Contains('Published content: Legura editor')) {
+  throw 'Unsupported layout did not fall back without losing the saved selection'
+}
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=editorial' -Headers $sessionProof -Status 303 | Out-Null
+foreach ($path in @('/', $pageRoute)) {
+  if (!(Invoke-Request -Path $path).Body.Contains('data-page-layout="wide"')) { throw "Saved Wide layout was not restored at $path" }
+}
+$editorFixture = @'
+import json, sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    for table, text in (
+        ("legura_bricktory_publications", "Published Bricktory content"),
+        ("legura_bricktory_drafts", "Private Bricktory draft"),
+    ):
+        document = json.dumps({"version": 1, "blocks": [{"kind": "text", "text": text}]})
+        db.execute(f"INSERT INTO {table}(page_id,document) VALUES (?,?)", ("homepage-proof", document))
+'@
+& $python.Source -c $editorFixture $db
+if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare isolated Bricktory documents' }
+Invoke-Request -Path $layoutAction -Method POST -Body 'id=homepage-proof&layout=inherit' -Headers $sessionProof -Status 303 | Out-Null
+foreach ($path in @('/', $pageRoute)) {
+  $publishedLayout = (Invoke-Request -Path $path).Body
+  if (!$publishedLayout.Contains('Published Bricktory content') -or $publishedLayout.Contains('Private Bricktory draft')) {
+    throw "Changing presentation altered published editor content at $path"
+  }
+}
+$editor = (Invoke-Request -Path $pageEdit -Headers @{ Cookie = $cookie }).Body
+if (!$editor.Contains('Published content: Bricktory')) { throw 'The editor misidentified the published content source' }
+& $python.Source -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute("DELETE FROM legura_bricktory_publications WHERE page_id=?", ("homepage-proof",)); d.execute("DELETE FROM legura_bricktory_drafts WHERE page_id=?", ("homepage-proof",)); d.commit()' $db
+if ($LASTEXITCODE -ne 0) { throw 'Cannot clear isolated Bricktory documents' }
+Invoke-Request -Path $themeAction -Method POST -Body 'theme=default' -Headers $sessionProof -Status 303 | Out-Null
+Write-Host 'Legura page layout HTTP passed: inherited defaults, overrides, protected mutation, fallback and recovery after theme switch.'
 Stop-Fixture
 Start-Fixture
 $sessionProof = Get-Proof -Cookie $cookie

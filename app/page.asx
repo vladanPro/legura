@@ -42,6 +42,7 @@ page Home() {
           title={homepage.title}
           body={homepage.body}
           blocks={homepage.blocks}
+          layout={homepage.page_layout}
           contentLanguage={contentLanguage}
         />
       </If>

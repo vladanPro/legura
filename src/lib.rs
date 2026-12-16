@@ -22,6 +22,7 @@ pub mod media_library;
 pub mod media_read;
 pub mod media_upload;
 pub mod package_verify;
+pub mod page_layout;
 pub mod pagination;
 pub mod plugins;
 pub mod post_categories;

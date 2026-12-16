@@ -7,3 +7,13 @@ action UpdatePage(id: String, title: String, body: String, status: String) {
   db.legura_pages.where({ id: entry.id, trashed: 0 }).update({ title: input.title, body: prepared.columns.body, status: input.status })
   return redirect("/admin/pages/" + entry.id + "/edit")
 }
+
+action SetPageLayout(id: String, layout: String) {
+  data actor = loadContentManager()
+  data entry = loadSitePage(input.id)
+  data appearance = loadPublicAppearance()
+  data resolved = Native.call("legura.pages.resolve_layout", { theme: appearance.theme, requested: input.layout })
+  require input.layout == "inherit" || resolved.source == "page" else invalid({ layout: "Choose a layout supported by the active theme." })
+  db.legura_pages.where({ id: entry.id, trashed: 0 }).update({ layout_id: input.layout })
+  return redirect("/admin/pages/" + entry.id + "/edit")
+}

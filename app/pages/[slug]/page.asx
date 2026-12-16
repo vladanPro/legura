@@ -48,6 +48,7 @@ page PublicSitePage() {
         title={entry.title}
         body={entry.body}
         blocks={entry.blocks}
+        layout={entry.page_layout}
         backHref={"/" + language.suffix}
         backLabel={translate("public.home")}
         contentLanguage={contentLanguage}

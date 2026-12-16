@@ -46,6 +46,7 @@ pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
     legura::general_settings::register(registry)?;
     legura::public_metadata::register(registry)?;
     legura::post_dates::register(registry)?;
+    legura::page_layout::register(registry)?;
     legura::media_config::register_media_deletion(
         registry,
         &axonyx_runtime::backend::AxEnv::from_env(),

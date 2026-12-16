@@ -39,6 +39,22 @@ WooCommerce shop and the demonstration photos reference its public media.
 There is no product sync, cart, checkout or Sterling dependency. Switch to
 another built-in theme before downgrading to a version without Dinamik.
 
+### Page Layout V1
+
+For a CMS Page, the public renderer resolves an available per-page layout,
+then the active theme default, then Legura Standard. The same rule applies to
+a Page assigned as the homepage and its own public URL. New and existing
+pages inherit by default. Dinamik defaults to Wide; Dinamik and Alloy allow
+explicit Wide. If a theme cannot use a saved layout, activation does not erase
+that choice. Switching to a compatible theme restores it.
+
+**Page presentation** in the editor shows the effective layout, its source,
+and which editor provides the current public content. Saving a layout changes
+presentation immediately for an already published page. It does not publish
+a draft, convert content, or change a published Bricktory document. **Edit
+with** opens the other editor; it does not publish or change content ownership.
+There is no uploaded-theme runner or Sterling integration.
+
 This is one operator-facing theme choice that bundles layout and Foundry
 tokens, not merely a palette switch. It is not a theme installer: there is no
 upload, marketplace, arbitrary CSS execution or public theme switcher. Public

@@ -160,6 +160,11 @@ pub const MIGRATIONS: &[(&str, &str, &str)] = &[
         include_str!("../db/migrations/20261215000000_031_dinamik_theme/up.sql"),
         include_str!("../db/migrations/20261215000000_031_dinamik_theme/down.sql"),
     ),
+    (
+        "20261216000000_032",
+        include_str!("../db/migrations/20261216000000_032_page_layout/up.sql"),
+        include_str!("../db/migrations/20261216000000_032_page_layout/down.sql"),
+    ),
 ];
 
 pub fn migration_hash(up: &str, down: &str) -> String {
@@ -208,6 +213,7 @@ pub fn embedded_migrations() -> Vec<AxMigration> {
                 "20261213000000_029" => "spark_seo",
                 "20261214000000_030" => "spark_home_seo",
                 "20261215000000_031" => "dinamik_theme",
+                "20261216000000_032" => "page_layout",
                 _ => unreachable!("embedded migration name is missing"),
             }
             .into(),
@@ -391,6 +397,15 @@ pub fn validate_structure(connection: &Connection) -> Result<usize> {
     }
     if count >= 30 {
         connection.prepare("SELECT id,title,description FROM legura_home_seo LIMIT 0")?;
+    }
+    if count >= 32 {
+        connection.prepare("SELECT layout_id FROM legura_pages LIMIT 0")?;
+        ensure!(
+            !connection
+                .prepare("SELECT 1 FROM legura_pages WHERE layout_id NOT IN ('inherit', 'standard', 'wide')")?
+                .exists([])?,
+            "invalid page layout"
+        );
     }
     Ok(count)
 }

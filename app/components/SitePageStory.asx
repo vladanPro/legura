@@ -1,6 +1,6 @@
-component SitePageStory(title = "", body = "", blocks = null, contentLanguage = "en", backHref = "", backLabel = "") {
+component SitePageStory(title = "", body = "", blocks = null, contentLanguage = "en", backHref = "", backLabel = "", layout = "standard") {
   return ASX {
-    <article class="legura-story">
+    <article class="legura-story" data-page-layout={layout}>
       <If when={backHref != ""}>
         <a href={backHref}>{backLabel}</a>
       </If>

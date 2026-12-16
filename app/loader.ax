@@ -23,6 +23,7 @@ export type HomePage {
   title: String
   body: String
   blocks: BricktoryPublicBlock[]
+  page_layout: String
 }
 
 export type BricktoryPublicBlock {
@@ -31,8 +32,9 @@ export type BricktoryPublicBlock {
 }
 
 export query loadHomePage() -> HomePage {
-  data rows = db.query("SELECT COALESCE(p.id, '') AS id, COALESCE(p.title, '') AS title, COALESCE(p.body, '') AS body, COALESCE(pub.document, '') AS document FROM legura_public_theme AS t LEFT JOIN legura_pages AS p ON p.id = t.homepage_page_id AND p.status = 'published' AND p.trashed = 0 LEFT JOIN legura_bricktory_publications AS pub ON pub.page_id = p.id WHERE t.id = 1")
+  data rows = db.query("SELECT COALESCE(p.id, '') AS id, COALESCE(p.title, '') AS title, COALESCE(p.body, '') AS body, COALESCE(pub.document, '') AS document, COALESCE(p.layout_id, 'inherit') AS layout_id, t.theme FROM legura_public_theme AS t LEFT JOIN legura_pages AS p ON p.id = t.homepage_page_id AND p.status = 'published' AND p.trashed = 0 LEFT JOIN legura_bricktory_publications AS pub ON pub.page_id = p.id WHERE t.id = 1")
   data page = rows[0]
   data layout = Native.call("legura.bricktory.public_layout", { document: page["document"], fallback: "" })
-  return { id: page["id"], title: page["title"], body: page["body"], blocks: layout.blocks }
+  data resolved = Native.call("legura.pages.resolve_layout", { theme: page["theme"], requested: page["layout_id"] })
+  return { id: page["id"], title: page["title"], body: page["body"], blocks: layout.blocks, page_layout: resolved.layout }
 }

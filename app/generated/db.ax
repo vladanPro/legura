@@ -133,6 +133,24 @@ export type LeguraGeneralSettingsUpdateInput {
   site_icon_media_id: Optional<String>
 }
 
+export type LeguraHomeSeoRow {
+  id: Int
+  title: String
+  description: String
+}
+
+export type LeguraHomeSeoCreateInput {
+  id: Optional<Int>
+  title: Optional<String>
+  description: Optional<String>
+}
+
+export type LeguraHomeSeoUpdateInput {
+  id: Optional<Int>
+  title: Optional<String>
+  description: Optional<String>
+}
+
 export type LeguraInstallationRow {
   id: Int
   site_name: String
@@ -309,6 +327,27 @@ export type LeguraNavigationEntriesRow {
   visible: Optional<Int>
 }
 
+export type LeguraPageSeoRow {
+  content_id: String
+  title: String
+  description: String
+  noindex: Int
+}
+
+export type LeguraPageSeoCreateInput {
+  content_id: String
+  title: Optional<String>
+  description: Optional<String>
+  noindex: Optional<Int>
+}
+
+export type LeguraPageSeoUpdateInput {
+  content_id: Optional<String>
+  title: Optional<String>
+  description: Optional<String>
+  noindex: Optional<Int>
+}
+
 export type LeguraPagesRow {
   id: String
   title: String
@@ -316,6 +355,7 @@ export type LeguraPagesRow {
   body: String
   status: String
   trashed: Int
+  layout_id: String
 }
 
 export type LeguraPagesCreateInput {
@@ -325,6 +365,7 @@ export type LeguraPagesCreateInput {
   body: String
   status: Optional<String>
   trashed: Optional<Int>
+  layout_id: Optional<String>
 }
 
 export type LeguraPagesUpdateInput {
@@ -334,6 +375,7 @@ export type LeguraPagesUpdateInput {
   body: Optional<String>
   status: Optional<String>
   trashed: Optional<Int>
+  layout_id: Optional<String>
 }
 
 export type LeguraPluginsRow {
@@ -382,6 +424,27 @@ export type LeguraPostImagesUpdateInput {
   post_id: Optional<String>
   media_id: Optional<String>
   alt: Optional<String>
+}
+
+export type LeguraPostSeoRow {
+  content_id: String
+  title: String
+  description: String
+  noindex: Int
+}
+
+export type LeguraPostSeoCreateInput {
+  content_id: String
+  title: Optional<String>
+  description: Optional<String>
+  noindex: Optional<Int>
+}
+
+export type LeguraPostSeoUpdateInput {
+  content_id: Optional<String>
+  title: Optional<String>
+  description: Optional<String>
+  noindex: Optional<Int>
 }
 
 export type LeguraPostsRow {
