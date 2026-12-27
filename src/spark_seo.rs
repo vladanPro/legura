@@ -99,6 +99,25 @@ pub fn resolve(
 /// Read current publication state in one statement, never an editor draft list.
 /// No HTTP endpoint is registered here. The host owns activation and transport.
 pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
+    let mut statement = db.prepare(SITEMAP_QUERY)?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    sitemap_from_rows(site_address, rows.map(|row| row.map_err(Into::into)))
+}
+
+pub(crate) const SITEMAP_QUERY: &str =
+    "SELECT 'posts' AS collection, slug FROM legura_posts p WHERE status='published' AND trashed=0
+     AND NOT EXISTS (SELECT 1 FROM legura_post_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
+     UNION ALL
+     SELECT 'pages', slug FROM legura_pages p WHERE status='published' AND trashed=0
+     AND NOT EXISTS (SELECT 1 FROM legura_page_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
+     ORDER BY collection, slug LIMIT 50000";
+
+pub(crate) fn sitemap_from_rows(
+    site_address: &str,
+    rows: impl IntoIterator<Item = anyhow::Result<(String, String)>>,
+) -> anyhow::Result<String> {
     const MAX_CONTENT_URLS: usize = 49_999;
     const MAX_XML_BYTES: usize = 8 * 1024 * 1024;
     anyhow::ensure!(
@@ -115,18 +134,7 @@ pub fn sitemap(db: &Connection, site_address: &str) -> anyhow::Result<String> {
     );
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     append_url(&mut xml, root.as_str());
-    let mut statement = db.prepare(
-        "SELECT 'posts' AS collection, slug FROM legura_posts p WHERE status='published' AND trashed=0
-         AND NOT EXISTS (SELECT 1 FROM legura_post_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
-         UNION ALL
-         SELECT 'pages', slug FROM legura_pages p WHERE status='published' AND trashed=0
-         AND NOT EXISTS (SELECT 1 FROM legura_page_seo s WHERE s.content_id=p.id AND s.noindex=1 AND EXISTS(SELECT 1 FROM legura_plugins WHERE id='spark' AND enabled=1))
-         ORDER BY collection, slug LIMIT 50000",
-    )?;
-    let rows = statement.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for (index, row) in rows.enumerate() {
+    for (index, row) in rows.into_iter().enumerate() {
         anyhow::ensure!(
             index < MAX_CONTENT_URLS,
             "Sitemap index support is required for this site"

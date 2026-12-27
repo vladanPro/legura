@@ -22,9 +22,9 @@ export query loadSitePages(page: String = "1", status: String = "", search: Stri
   data allowed = Native.call("legura.auth.allows", { role: administrator["role"], capability: "manage_content" })
   require allowed else forbidden()
   data filters = Native.call("legura.posts.filters", { status: input.status, page: input.page, search: input.search })
-  data counts = db.query("SELECT COUNT(*) AS total FROM legura_pages WHERE trashed = (? = 'trash') AND instr(lower(title), lower(?)) > 0", filters.status, filters.search)
+  data counts = db.query("SELECT COUNT(*) AS total FROM legura_pages WHERE trashed = CASE WHEN $1 = 'trash' THEN 1 ELSE 0 END AND lower(title) LIKE '%' || replace(replace(replace(lower($2), '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!'", filters.status, filters.search)
   data pagination = Native.call("legura.pagination", { total: counts[0]["total"], requested_page: filters.requested_page, page_size: 10 })
-  data items = db.query("SELECT id, title, slug, status FROM legura_pages WHERE trashed = (? = 'trash') AND instr(lower(title), lower(?)) > 0 ORDER BY title, id LIMIT ? OFFSET ?", filters.status, filters.search, pagination.page_size, pagination.offset)
+  data items = db.query("SELECT id, title, slug, status FROM legura_pages WHERE trashed = CASE WHEN $1 = 'trash' THEN 1 ELSE 0 END AND lower(title) LIKE '%' || replace(replace(replace(lower($2), '!', '!!'), '%', '!%'), '_', '!_') || '%' ESCAPE '!' ORDER BY title, id LIMIT $3 OFFSET $4", filters.status, filters.search, pagination.page_size, pagination.offset)
   return { items: items, page: pagination.page, total: counts[0]["total"], trash: filters.status == "trash", status: filters.status, search: filters.search, can_delete: administrator["role"] == "admin" }
 }
 

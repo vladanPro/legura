@@ -1,6 +1,6 @@
 action CreateMenu(name: String) {
   data administrator = loadAdministrator()
-  data normalized = db.query("SELECT trim(?) AS name", input.name)
+  data normalized = db.query("SELECT trim($1) AS name", input.name)
   data name = normalized[0]["name"]
   require name != "" && name.length <= 80 else invalid({ name: "Enter a menu name of at most 80 characters." })
   data existing = db.legura_menus.where({ name: name }).first()

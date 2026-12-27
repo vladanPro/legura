@@ -25,7 +25,21 @@ pub fn presentation(
     let Ok(Some((id, alt))) = selection else {
         return ImagePresentation::default();
     };
-    let src = if read_for_published_post(database, storage, store, slug, &id).is_ok() {
+    image_presentation(
+        slug,
+        &id,
+        alt,
+        read_for_published_post(database, storage, store, slug, &id).is_ok(),
+    )
+}
+
+pub(crate) fn image_presentation(
+    slug: &str,
+    id: &str,
+    alt: String,
+    available: bool,
+) -> ImagePresentation {
+    let src = if available {
         // Encode one URL path segment; the browser must not reinterpret a slug as a query or fragment.
         let encoded: String = slug
             .bytes()
@@ -66,7 +80,7 @@ impl std::error::Error for PublishedImageError {}
 
 /// Not serializable; bytes must not travel through the native JSON registry.
 pub struct PublishedImage {
-    image: PrivateMedia,
+    pub(crate) image: PrivateMedia,
 }
 
 impl PublishedImage {

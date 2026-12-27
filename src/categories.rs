@@ -20,25 +20,29 @@ fn validate(form: CategoryForm) -> CategoryValidation {
         name: (1..=80).contains(&form.name.chars().count())
             && form.name.trim_matches(' ') == form.name
             && !form.name.contains(['\0', '\n', '\r']),
-        slug: (1..=120).contains(&form.slug.len())
-            && form
-                .slug
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            && form
-                .slug
-                .as_bytes()
-                .first()
-                .is_some_and(u8::is_ascii_alphanumeric)
-            && form
-                .slug
-                .as_bytes()
-                .last()
-                .is_some_and(u8::is_ascii_alphanumeric),
+        slug: valid_slug(&form.slug),
     }
 }
 
+fn valid_slug(slug: &str) -> bool {
+    (1..=120).contains(&slug.len())
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && slug
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && slug
+            .as_bytes()
+            .last()
+            .is_some_and(u8::is_ascii_alphanumeric)
+}
+
 pub fn register(registry: &mut AxNativeRegistry) -> Result<(), AxNativeError> {
+    registry.register("legura.content.valid_slug", |slug: String| {
+        Ok::<_, ()>(valid_slug(&slug))
+    })?;
     registry.register("legura.categories.validate", |form: CategoryForm| {
         Ok::<_, ()>(validate(form))
     })

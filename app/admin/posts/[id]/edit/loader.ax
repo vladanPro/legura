@@ -20,7 +20,7 @@ export query loadEditablePost(id: String) -> PostForEditor {
   data post = db.legura_posts.where({ id: input.id, trashed: 0 }).first()
   require post else notFound()
   data content = Native.call("legura.content.load", {content_format: post["content_format"], body: post["body"], content_document: post["content_document"]})
-  data images = db.query("SELECT COALESCE((SELECT media_id FROM legura_post_images WHERE post_id = ? AND ? = 'admin'), '') AS image_id, COALESCE((SELECT alt FROM legura_post_images WHERE post_id = ? AND ? = 'admin'), '') AS image_alt", input.id, administrator["role"], input.id, administrator["role"])
+  data images = db.query("SELECT COALESCE((SELECT media_id FROM legura_post_images WHERE post_id = $1 AND $2 = 'admin'), '') AS image_id, COALESCE((SELECT alt FROM legura_post_images WHERE post_id = $3 AND $4 = 'admin'), '') AS image_alt", input.id, administrator["role"], input.id, administrator["role"])
   data media = Native.call("legura.media.availability", null)
   return {id: post["id"], title: post["title"], slug: post["slug"], body: content.body, status: post["status"], content_format: content.content_format, content_document: content.content_document, image_id: images[0]["image_id"], image_alt: images[0]["image_alt"], media_available: administrator["role"] == "admin" && media.available == true}
 }

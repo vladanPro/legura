@@ -316,6 +316,81 @@ pub(crate) fn database_path(env: &AxEnv, base: &Path) -> Result<std::path::PathB
         .map_err(|_| AxNativeError::Rejected)
 }
 
+pub fn register_postgres(
+    registry: &mut AxNativeRegistry,
+    db: crate::postgres_local::Database,
+    fallback: bool,
+) -> Result<(), AxNativeError> {
+    use crate::{
+        plugins::pg_enabled,
+        postgres_local::{active_role, rejected},
+    };
+    let availability = db.clone();
+    registry.register("legura.bricktory.enabled", move |_: ()| {
+        pg_enabled(&mut *availability.connect()?, "bricktory", fallback).map_err(rejected)
+    })?;
+    registry.register(
+        "legura.bricktory.public_layout",
+        |input: PublicLayoutInput| Ok::<_, ()>(public_layout(input)),
+    )?;
+    registry.register("legura.bricktory.is_publishable", |document: String| {
+        Ok::<_, ()>(is_publishable_document(&document))
+    })?;
+    let creation = db.clone();
+    registry.register(
+        "legura.bricktory.new_page",
+        move |input: NewPageInput| match input.editor.as_str() {
+            "pages" => Ok(NewPageDraft {
+                body: input.body.ok_or(AxNativeError::Rejected)?,
+                target: "/admin/pages".into(),
+            }),
+            "bricktory"
+                if pg_enabled(&mut *creation.connect()?, "bricktory", fallback)
+                    .map_err(rejected)? =>
+            {
+                Ok(NewPageDraft {
+                    body: " ".into(),
+                    target: format!("/admin/bricktory/{}", input.id),
+                })
+            }
+            _ => Err(AxNativeError::Rejected),
+        },
+    )?;
+    let drafts = db.clone();
+    registry.register("legura.bricktory.save", move |input: SaveDraft| {
+        let mut connection = drafts.connect()?;
+        let mut tx = connection.transaction().map_err(rejected)?;
+        tx.batch_execute("LOCK TABLE legura_plugins IN SHARE MODE").map_err(rejected)?;
+        if !pg_enabled(&mut tx, "bricktory", fallback).map_err(rejected)? { return Err(AxNativeError::Rejected); }
+        let Some(document) = canonical_document(&input.document) else { return Ok(SaveResult { valid: false, saved: false }); };
+        let can_edit = active_role(&mut tx, &input.actor_id, true).map_err(rejected)?.as_deref().is_some_and(crate::authorization::allows_content);
+        if !can_edit || tx.query_opt("SELECT 1 FROM legura_pages WHERE id=$1 AND trashed=0 FOR UPDATE", &[&input.page_id]).map_err(rejected)?.is_none() {
+            return Ok(SaveResult { valid: true, saved: false });
+        }
+        tx.execute("INSERT INTO legura_bricktory_drafts(page_id,document) VALUES ($1,$2) ON CONFLICT(page_id) DO UPDATE SET document=excluded.document", &[&input.page_id,&document]).map_err(rejected)?;
+        tx.commit().map_err(rejected)?;
+        Ok(SaveResult { valid: true, saved: true })
+    })?;
+    registry.register("legura.bricktory.publish", move |input: PublishDraft| {
+        let mut connection = db.connect()?;
+        let mut tx = connection.transaction().map_err(rejected)?;
+        tx.batch_execute("LOCK TABLE legura_plugins IN SHARE MODE").map_err(rejected)?;
+        if !pg_enabled(&mut tx, "bricktory", fallback).map_err(rejected)?
+            || !active_role(&mut tx, &input.actor_id, true).map_err(rejected)?.as_deref().is_some_and(crate::authorization::allows_content)
+            || tx.query_opt("SELECT 1 FROM legura_pages WHERE id=$1 AND trashed=0 FOR UPDATE", &[&input.page_id]).map_err(rejected)?.is_none() {
+            return Ok(PublishResult::Unavailable);
+        }
+        let Some(row) = tx.query_opt("SELECT document FROM legura_bricktory_drafts WHERE page_id=$1", &[&input.page_id]).map_err(rejected)? else { return Ok(PublishResult::Empty); };
+        let document: String = row.get(0);
+        if document != input.expected_document { return Ok(PublishResult::Stale); }
+        if !is_publishable_document(&document) { return Ok(PublishResult::Empty); }
+        tx.execute("INSERT INTO legura_bricktory_publications(page_id,document) VALUES ($1,$2) ON CONFLICT(page_id) DO UPDATE SET document=excluded.document", &[&input.page_id,&document]).map_err(rejected)?;
+        tx.execute("UPDATE legura_pages SET status='published' WHERE id=$1", &[&input.page_id]).map_err(rejected)?;
+        tx.commit().map_err(rejected)?;
+        Ok::<_, AxNativeError>(PublishResult::Published)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

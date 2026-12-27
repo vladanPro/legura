@@ -14,8 +14,8 @@ export type SiteIconLibrary {
 export query loadSiteIconLibrary(page: String) -> SiteIconLibrary {
   data media = Native.call("legura.media.availability", null)
   data requested = Native.call("legura.pagination.request", { page: input.page })
-  data counts = db.query("SELECT COUNT(*) AS total FROM legura_media WHERE store_id = ?", media.store_id)
+  data counts = db.query("SELECT COUNT(*) AS total FROM legura_media WHERE store_id = $1", media.store_id)
   data pagination = Native.call("legura.pagination", { total: counts[0]["total"], requested_page: requested.requested_page, page_size: 10 })
-  data items = db.query("SELECT id, content_type, byte_size, width, height FROM legura_media WHERE store_id = ? ORDER BY id LIMIT ? OFFSET ?", media.store_id, pagination.page_size, pagination.offset)
+  data items = db.query("SELECT id, content_type, byte_size, width, height FROM legura_media WHERE store_id = $1 ORDER BY id LIMIT $2 OFFSET $3", media.store_id, pagination.page_size, pagination.offset)
   return { available: media.available, items: items, total: counts[0]["total"], page: pagination.page, total_pages: pagination.total_pages }
 }

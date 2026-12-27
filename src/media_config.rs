@@ -25,8 +25,108 @@ impl std::fmt::Display for MediaConfigurationError {
 impl std::error::Error for MediaConfigurationError {}
 
 struct ConfiguredStorage {
-    media: Option<MediaLibraryStorage>,
+    media: Option<MediaLibrary>,
     fallback: Arc<dyn AxFileStorage>,
+}
+
+enum MediaLibrary {
+    Sqlite(MediaLibraryStorage),
+    Postgres(crate::postgres_media::Media),
+}
+
+impl MediaLibrary {
+    fn store_id(&self) -> &StoreId {
+        match self {
+            Self::Sqlite(media) => media.store_id(),
+            Self::Postgres(media) => media.store_id(),
+        }
+    }
+
+    fn read_for_administrator(
+        &self,
+        subject: &str,
+        id: &str,
+    ) -> Result<crate::media_read::PrivateMedia, crate::media_read::MediaReadError> {
+        match self {
+            Self::Sqlite(media) => media.read_for_administrator(subject, id),
+            Self::Postgres(media) => media.read_for_administrator(subject, id),
+        }
+    }
+
+    fn read_site_icon(
+        &self,
+        id: &str,
+    ) -> Result<crate::media_read::PrivateMedia, crate::media_read::MediaReadError> {
+        match self {
+            Self::Sqlite(media) => media.read_site_icon(id),
+            Self::Postgres(media) => media.read_site_icon(id),
+        }
+    }
+
+    fn read_published_post_image(
+        &self,
+        slug: &str,
+        id: &str,
+    ) -> Result<crate::published_image::PublishedImage, crate::published_image::PublishedImageError>
+    {
+        match self {
+            Self::Sqlite(media) => media.read_published_post_image(slug, id),
+            Self::Postgres(media) => media.read_published_post_image(slug, id),
+        }
+    }
+
+    fn published_post_image_presentation(
+        &self,
+        slug: &str,
+    ) -> crate::published_image::ImagePresentation {
+        match self {
+            Self::Sqlite(media) => media.published_post_image_presentation(slug),
+            Self::Postgres(media) => media.published_post_image_presentation(slug),
+        }
+    }
+
+    fn set_post_image_for_administrator(
+        &self,
+        subject: &str,
+        id: &str,
+        selection: Option<crate::post_images::ImageSelection<'_>>,
+    ) -> Result<(), crate::post_images::PostImageError> {
+        match self {
+            Self::Sqlite(media) => media.set_post_image_for_administrator(subject, id, selection),
+            Self::Postgres(media) => media.set_post_image_for_administrator(subject, id, selection),
+        }
+    }
+
+    fn delete_for_administrator(
+        &self,
+        subject: &str,
+        id: &str,
+    ) -> Result<crate::media_delete::DeleteOutcome, crate::media_delete::DeleteError> {
+        match self {
+            Self::Sqlite(media) => media.delete_for_administrator(subject, id),
+            Self::Postgres(media) => media.delete_for_administrator(subject, id),
+        }
+    }
+
+    fn retry_cleanup_for_administrator(
+        &self,
+        subject: &str,
+        id: &str,
+    ) -> Result<crate::media_delete::DeleteOutcome, crate::media_delete::DeleteError> {
+        match self {
+            Self::Sqlite(media) => media.retry_cleanup_for_administrator(subject, id),
+            Self::Postgres(media) => media.retry_cleanup_for_administrator(subject, id),
+        }
+    }
+}
+
+impl AxFileStorage for MediaLibrary {
+    fn save_file(&self, capability: &str, file: &AxIncomingFile) -> AxRuntimeResult<AxFileRef> {
+        match self {
+            Self::Sqlite(media) => media.save_file(capability, file),
+            Self::Postgres(media) => media.save_file(capability, file),
+        }
+    }
 }
 impl AxFileStorage for ConfiguredStorage {
     fn save_file(&self, capability: &str, file: &AxIncomingFile) -> AxRuntimeResult<AxFileRef> {
@@ -365,7 +465,7 @@ pub fn register_media_deletion(
 fn configured_media(
     env: &AxEnv,
     base: &Path,
-) -> Result<Option<MediaLibraryStorage>, MediaConfigurationError> {
+) -> Result<Option<MediaLibrary>, MediaConfigurationError> {
     const KEYS: [&str; 3] = ["media_driver", "media_root", "media_store_id"];
     if env
         .secret
@@ -396,6 +496,15 @@ fn configured_media(
             )
             .map_err(|_| MediaConfigurationError)?;
             let database = env.database_config().map_err(|_| MediaConfigurationError)?;
+            let root = configured_path(&base, root, true)?;
+            if database.driver == AxDatabaseDriver::Postgres {
+                let db = crate::postgres_local::Database::from_env(env)
+                    .map_err(|_| MediaConfigurationError)?
+                    .ok_or(MediaConfigurationError)?;
+                return crate::postgres_media::Media::open(&root, store, db)
+                    .map(|media| Some(MediaLibrary::Postgres(media)))
+                    .map_err(|_| MediaConfigurationError);
+            }
             if database.driver != AxDatabaseDriver::Sqlite
                 || database.transport != AxDataTransport::Direct
             {
@@ -418,7 +527,6 @@ fn configured_media(
             {
                 return Err(MediaConfigurationError);
             }
-            let root = configured_path(&base, root, true)?;
             let path = configured_path(&base, path, false)?;
             let connection = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|_| MediaConfigurationError)?;
@@ -437,10 +545,10 @@ fn configured_media(
             if different_store {
                 return Err(MediaConfigurationError);
             }
-            Some(
+            Some(MediaLibrary::Sqlite(
                 MediaLibraryStorage::open(&root, store, &path)
                     .map_err(|_| MediaConfigurationError)?,
-            )
+            ))
         }
         _ => return Err(MediaConfigurationError),
     };

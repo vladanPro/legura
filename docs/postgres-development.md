@@ -1,6 +1,6 @@
 # PostgreSQL development
 
-The PostgreSQL baseline is for a **new local database**. It is not a supported switch for existing Legura installations, a SQLite data importer, or a production installation guide. Do not point the CMS at PostgreSQL yet: the native services and maintenance commands still use SQLite.
+The PostgreSQL profile is for a **new local installation** using the compiled server, a direct loopback connection, and the `legura` schema as the role's search path. It is not a switch for an existing installation, a SQLite data importer, or a production installation guide. PostgreSQL mode does not open a SQLite database. SQLite remains the default for the existing installer and maintenance tools.
 
 SQLite continues to use `db/migrations` with its existing history. `db/postgres-migrations` is a separate ledger for new PostgreSQL databases. Do not apply both directories to the same database. The baseline includes the product tables, seeded settings, account and media constraints, and the PostgreSQL session-store schema that Axonyx expects.
 
@@ -15,8 +15,10 @@ pwsh -NoProfile -File tests/postgres-baseline.ps1 `
   -Scratch F:/Temp
 ```
 
-## Before switching the application
+## Verify the real CMS
 
-- Route the native modules through PostgreSQL repositories instead of opening the SQLite file. Keep authorization and related writes in the same transaction; do not silently disable plugins or media on PostgreSQL.
-- Audit raw SQL and case-insensitive credential lookups. Typed Axonyx queries already use the selected driver, but raw SQL retains database-specific syntax.
-- Verify setup and all supported admin/public flows with the actual compiled server, then add PostgreSQL backup, restore and recovery procedures. Media bytes can still live in the configured object storage; their catalog and access rules belong in PostgreSQL.
+Add `-Cms` to the same command from a dedicated checkout without any `.env` files. The smoke builds the regular Legura app and starts it against the test database. It uses temporary private disk storage, while metadata and permissions use the PostgreSQL catalog. The app and PostgreSQL processes are stopped at the end. Use `-BuildTarget` with a dedicated absolute Cargo target path to reuse build artifacts between smoke runs.
+
+For the native PostgreSQL path, use `AX_SECRET_DB_DIALECT=postgres`, `AX_SECRET_DB_TRANSPORT=direct`, and a PostgreSQL URL with an IP loopback host and `sslmode=disable`; remote targets are intentionally rejected. Set the database role's `search_path` to `legura` and run `cargo ax db migrate --dir db/postgres-migrations` before starting the server. Do not use the existing SQLite `local.ps1` launcher for this profile.
+
+Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, add remote TLS configuration, and provide backup, restore and offline account recovery for the PostgreSQL database and media together.
