@@ -341,12 +341,6 @@ fn presentation(db: &Connection, input: PublicSelection) -> anyhow::Result<Optio
     } else {
         SeoOptions::default()
     };
-    let metadata = resolve(&title, &site_title, &input.excerpt, options)?;
-    let collection = match input.collection {
-        Collection::Posts => crate::public_metadata::Collection::Posts,
-        Collection::Pages => crate::public_metadata::Collection::Pages,
-    };
-    let canonical = crate::public_metadata::content_canonical(&address, &collection, &input.slug);
     let share_image = if active && matches!(input.collection, Collection::Posts) {
         let candidate = share_image_url(&address, &input.slug, &input.image_src);
         let selected = if candidate.is_some() {
@@ -362,7 +356,34 @@ fn presentation(db: &Connection, input: PublicSelection) -> anyhow::Result<Optio
     } else {
         None
     };
-    Ok(Some(Presentation {
+    make_presentation(
+        input,
+        title,
+        site_title,
+        address,
+        active,
+        options,
+        share_image,
+    )
+    .map(Some)
+}
+
+fn make_presentation(
+    input: PublicSelection,
+    title: String,
+    site_title: String,
+    address: String,
+    active: bool,
+    options: SeoOptions,
+    share_image: Option<String>,
+) -> anyhow::Result<Presentation> {
+    let metadata = resolve(&title, &site_title, &input.excerpt, options)?;
+    let collection = match input.collection {
+        Collection::Posts => crate::public_metadata::Collection::Posts,
+        Collection::Pages => crate::public_metadata::Collection::Pages,
+    };
+    let canonical = crate::public_metadata::content_canonical(&address, &collection, &input.slug);
+    Ok(Presentation {
         share_title: active.then(|| metadata.title.clone()),
         share_description: if active {
             metadata.description.clone()
@@ -390,7 +411,7 @@ fn presentation(db: &Connection, input: PublicSelection) -> anyhow::Result<Optio
         description: metadata.description,
         canonical,
         robots: active.then(|| metadata.robots.into()),
-    }))
+    })
 }
 
 fn public_sitemap(db: &mut Connection) -> Result<AxNativeBinaryResponse, AxNativeResponseError> {
@@ -471,6 +492,231 @@ pub fn register(
                 .map_err(|_| AxNativeError::Rejected)
         },
     )
+}
+
+fn pg_options(
+    db: &mut impl postgres::GenericClient,
+    target: Option<(Collection, &str)>,
+) -> Result<SeoOptions, postgres::Error> {
+    let row = if let Some((collection, id)) = target {
+        db.query_opt(
+            &format!(
+                "SELECT title,description,noindex FROM {} WHERE content_id=$1",
+                collection.settings()
+            ),
+            &[&id],
+        )?
+    } else {
+        db.query_opt(
+            "SELECT title,description,0 FROM legura_home_seo WHERE id=1",
+            &[],
+        )?
+    };
+    Ok(row
+        .map(|row| SeoOptions {
+            title: row.get(0),
+            description: row.get(1),
+            noindex: row.get::<_, i32>(2) == 1,
+        })
+        .unwrap_or_default())
+}
+
+fn pg_inspect(
+    db: &mut impl postgres::GenericClient,
+    actor: &str,
+    target: Option<(Collection, &str)>,
+    writing: bool,
+) -> Result<Settings, postgres::Error> {
+    let role = crate::postgres_local::active_role(db, actor, writing)?;
+    let authorized = role.as_deref().is_some_and(if target.is_some() {
+        crate::authorization::allows_content
+    } else {
+        crate::authorization::allows_administration
+    });
+    let mut result = Settings {
+        authorized,
+        ..Settings::default()
+    };
+    if !authorized {
+        return Ok(result);
+    }
+    result.available = crate::plugins::pg_enabled(db, "spark", false)?;
+    if !result.available {
+        return Ok(result);
+    }
+    result.location = if let Some((collection, id)) = target {
+        let lock = if writing { " FOR UPDATE" } else { "" };
+        if db
+            .query_opt(
+                &format!(
+                    "SELECT 1 FROM {} WHERE id=$1 AND trashed=0{lock}",
+                    collection.content()
+                ),
+                &[&id],
+            )?
+            .is_none()
+        {
+            return Ok(result);
+        }
+        let name = match collection {
+            Collection::Posts => "posts",
+            Collection::Pages => "pages",
+        };
+        let mut url = url::Url::parse("http://legura.invalid/").expect("fixed local URL");
+        url.path_segments_mut()
+            .expect("fixed URL supports path segments")
+            .extend(["admin", "seo", name, id]);
+        url.path().into()
+    } else {
+        "/admin/seo/home".into()
+    };
+    result.found = true;
+    result.valid = true;
+    result.values = pg_options(db, target)?;
+    Ok(result)
+}
+
+fn pg_save(
+    db: &crate::postgres_local::Database,
+    actor: &str,
+    target: Option<(Collection, &str)>,
+    input: SeoOptions,
+) -> Result<Settings, AxNativeError> {
+    use crate::postgres_local::rejected;
+    let mut connection = db.connect()?;
+    let mut tx = connection.transaction().map_err(rejected)?;
+    tx.batch_execute("LOCK TABLE legura_plugins IN SHARE MODE")
+        .map_err(rejected)?;
+    let mut result = pg_inspect(&mut tx, actor, target, true).map_err(rejected)?;
+    if !result.valid {
+        return Ok(result);
+    }
+    let Some(options) = validate_options(&mut result, input) else {
+        return Ok(result);
+    };
+    if let Some((collection, id)) = target {
+        tx.execute(&format!("INSERT INTO {}(content_id,title,description,noindex) VALUES ($1,$2,$3,$4) ON CONFLICT(content_id) DO UPDATE SET title=excluded.title,description=excluded.description,noindex=excluded.noindex", collection.settings()), &[&id,&options.title,&options.description,&i32::from(options.noindex)]).map_err(rejected)?;
+    } else if options.title.is_empty() && options.description.is_empty() {
+        tx.execute("DELETE FROM legura_home_seo WHERE id=1", &[])
+            .map_err(rejected)?;
+    } else {
+        tx.execute("INSERT INTO legura_home_seo(id,title,description) VALUES (1,$1,$2) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description", &[&options.title,&options.description]).map_err(rejected)?;
+    }
+    tx.commit().map_err(rejected)?;
+    result.values = options;
+    Ok(result)
+}
+
+pub fn register_postgres(
+    registry: &mut AxNativeRegistry,
+    db: crate::postgres_local::Database,
+) -> Result<(), AxNativeError> {
+    use crate::{plugins::pg_enabled, postgres_local::rejected};
+    let home_load = db.clone();
+    registry.register("legura.spark.home_load", move |actor: String| {
+        pg_inspect(&mut *home_load.connect()?, &actor, None, false).map_err(rejected)
+    })?;
+    let home_save = db.clone();
+    registry.register("legura.spark.home_save", move |input: HomeSave| {
+        pg_save(
+            &home_save,
+            &input.actor_id,
+            None,
+            SeoOptions {
+                title: input.title,
+                description: input.description,
+                ..SeoOptions::default()
+            },
+        )
+    })?;
+    let home_public = db.clone();
+    registry.register("legura.spark.home_presentation", move |_: ()| {
+        let mut connection = home_public.connect()?;
+        let row = connection.query_one("SELECT COALESCE(i.site_name,'Legura'),s.tagline FROM legura_general_settings s LEFT JOIN legura_installation i ON i.id=s.id WHERE s.id=1", &[]).map_err(rejected)?;
+        let options = if pg_enabled(&mut *connection, "spark", false).map_err(rejected)? { pg_options(&mut *connection, None).map_err(rejected)? } else { SeoOptions::default() };
+        let metadata = resolve(row.get(0), row.get(0), row.get(1), options).map_err(|_| AxNativeError::Rejected)?;
+        Ok::<_, AxNativeError>(HomeMetadata { title: metadata.title, description: metadata.description })
+    })?;
+    let load = db.clone();
+    registry.register("legura.spark.load", move |input: Selection| {
+        pg_inspect(
+            &mut *load.connect()?,
+            &input.actor_id,
+            Some((input.collection, &input.content_id)),
+            false,
+        )
+        .map_err(rejected)
+    })?;
+    let save = db.clone();
+    registry.register("legura.spark.save", move |input: Save| {
+        pg_save(
+            &save,
+            &input.actor_id,
+            Some((input.collection, &input.content_id)),
+            input.options,
+        )
+    })?;
+    let enabled_db = db.clone();
+    registry.register("legura.spark.enabled", move |_: ()| {
+        pg_enabled(&mut *enabled_db.connect()?, "spark", false).map_err(rejected)
+    })?;
+    let sitemap = db.clone();
+    registry.register_public_response(
+        "legura.spark.sitemap",
+        MAX_NATIVE_BINARY_BYTES,
+        move |_: ()| {
+            let unavailable = |_| AxNativeResponseError::Unavailable;
+            let mut connection = sitemap
+                .connect()
+                .map_err(|_| AxNativeResponseError::Unavailable)?;
+            let mut tx = connection
+                .build_transaction()
+                .isolation_level(postgres::IsolationLevel::RepeatableRead)
+                .read_only(true)
+                .start()
+                .map_err(unavailable)?;
+            if !pg_enabled(&mut tx, "spark", false).map_err(unavailable)? {
+                return Err(AxNativeResponseError::NotFound);
+            }
+            let address: String = tx
+                .query_one(
+                    "SELECT site_address FROM legura_general_settings WHERE id=1",
+                    &[],
+                )
+                .map_err(unavailable)?
+                .get(0);
+            let rows = tx
+                .query(crate::spark_seo::SITEMAP_QUERY, &[])
+                .map_err(unavailable)?;
+            let xml = crate::spark_seo::sitemap_from_rows(
+                &address,
+                rows.into_iter().map(|row| Ok((row.get(0), row.get(1)))),
+            )
+            .map_err(|_| AxNativeResponseError::Unavailable)?;
+            tx.commit().map_err(unavailable)?;
+            AxNativeBinaryResponse::xml(xml.into_bytes())
+        },
+    )?;
+    registry.register("legura.spark.presentation", move |input: PublicSelection| -> Result<Option<Presentation>, AxNativeError> {
+        let mut connection = db.connect()?;
+        let mut tx = connection.build_transaction().isolation_level(postgres::IsolationLevel::RepeatableRead).read_only(true).start().map_err(rejected)?;
+        let Some(row) = tx.query_opt(&format!("SELECT id,title FROM {} WHERE slug=$1 AND status='published' AND trashed=0", input.collection.content()), &[&input.slug]).map_err(rejected)? else { return Ok(None); };
+        let id: String = row.get(0);
+        let site = tx.query_one("SELECT COALESCE(i.site_name,'Legura'),s.site_address FROM legura_general_settings s LEFT JOIN legura_installation i ON i.id=s.id WHERE s.id=1", &[]).map_err(rejected)?;
+        let address: String = site.get(1);
+        let active = pg_enabled(&mut tx, "spark", false).map_err(rejected)?;
+        let options = if active { pg_options(&mut tx, Some((input.collection, &id))).map_err(rejected)? } else { SeoOptions::default() };
+        let mut shared = None;
+        if active && matches!(input.collection, Collection::Posts) {
+            let candidate = share_image_url(&address, &input.slug, &input.image_src);
+            if candidate.is_some() && tx.query_opt("SELECT 1 FROM legura_post_images WHERE post_id=$1 AND media_id=$2", &[&id,&input.image_src.rsplit('/').next().unwrap_or_default()]).map_err(rejected)?.is_some() {
+                shared = candidate;
+            }
+        }
+        let result = make_presentation(input, row.get(1), site.get(0), address, active, options, shared).map_err(|_| AxNativeError::Rejected)?;
+        tx.commit().map_err(rejected)?;
+        Ok(Some(result))
+    })
 }
 
 #[cfg(test)]

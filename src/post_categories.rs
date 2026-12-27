@@ -133,6 +133,36 @@ pub fn register(
     })
 }
 
+pub fn register_postgres(
+    registry: &mut AxNativeRegistry,
+    db: crate::postgres_local::Database,
+) -> Result<(), AxNativeError> {
+    use crate::postgres_local::{active_role, rejected};
+    registry.register(
+        "legura.post_categories.return_url",
+        |input: ReturnLocation| Ok::<_, ()>(return_url(input)),
+    )?;
+    registry.register("legura.post_categories.set", move |input: Assignment| {
+        let mut connection = db.connect()?;
+        let mut tx = connection.transaction().map_err(rejected)?;
+        let mut result = AssignmentResult { authorized: false, found: false, available: false };
+        result.authorized = active_role(&mut tx, &input.actor_id, true).map_err(rejected)?.as_deref().is_some_and(crate::authorization::allows_content);
+        if !result.authorized { return Ok(result); }
+        result.found = tx.query_opt("SELECT 1 FROM legura_posts WHERE id=$1 AND trashed=0 FOR SHARE", &[&input.post_id]).map_err(rejected)?.is_some();
+        if !result.found { return Ok(result); }
+        result.available = tx.query_opt("SELECT 1 FROM legura_categories WHERE id=$1 FOR SHARE", &[&input.category_id]).map_err(rejected)?.is_some();
+        if !result.available { return Ok(result); }
+        let sql = if input.assigned {
+            "INSERT INTO legura_post_categories(post_id,category_id) VALUES ($1,$2) ON CONFLICT(post_id,category_id) DO NOTHING"
+        } else {
+            "DELETE FROM legura_post_categories WHERE post_id=$1 AND category_id=$2"
+        };
+        tx.execute(sql, &[&input.post_id, &input.category_id]).map_err(rejected)?;
+        tx.commit().map_err(rejected)?;
+        Ok::<_, AxNativeError>(result)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

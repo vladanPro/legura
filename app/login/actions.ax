@@ -4,7 +4,8 @@ type Credential {
   password_hash: String
 }
 query loadCredential(email: String) -> Credential? {
-  return db.legura_credentials.where({ email: input.email }).first()
+  data rows = db.query("SELECT user_id, email, password_hash FROM legura_credentials WHERE lower(email) = lower($1)", input.email)
+  return rows[0]
 }
 type LoginAccount {
   role: String

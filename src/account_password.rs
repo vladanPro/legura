@@ -16,13 +16,17 @@ struct PasswordUpdate {
     session_generation: String,
 }
 
-fn update(connection: &mut Connection, input: &PasswordUpdate) -> Result<bool, AxNativeError> {
+fn new_generation(input: &PasswordUpdate) -> Result<String, AxNativeError> {
     if !input.new_hash.starts_with("$argon2id$v=19$") || input.new_hash.len() > 1024 {
         return Err(AxNativeError::Rejected);
     }
     let mut random = [0u8; 32];
     getrandom::getrandom(&mut random).map_err(|_| AxNativeError::Rejected)?;
-    let generation: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn update(connection: &mut Connection, input: &PasswordUpdate) -> Result<bool, AxNativeError> {
+    let generation = new_generation(input)?;
     let tx = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| AxNativeError::Rejected)?;
@@ -64,6 +68,26 @@ fn update(connection: &mut Connection, input: &PasswordUpdate) -> Result<bool, A
     // Migration 019 deletes all of this account's sessions on generation change.
     tx.commit().map_err(|_| AxNativeError::Rejected)?;
     Ok(true)
+}
+
+pub fn register_postgres(
+    registry: &mut AxNativeRegistry,
+    db: crate::postgres_local::Database,
+) -> Result<(), AxNativeError> {
+    use crate::postgres_local::rejected;
+    registry.register("legura.profile.password", move |input: PasswordUpdate| {
+        let generation = new_generation(&input)?;
+        let mut connection = db.connect()?;
+        let mut tx = connection.transaction().map_err(rejected)?;
+        let row = tx.query_opt("SELECT u.role FROM legura_users u JOIN legura_credentials c ON c.user_id=u.id AND c.email=u.email WHERE u.id=$1 AND u.status='active' AND u.session_generation=$2 AND c.password_hash=$3 FOR UPDATE OF u,c", &[&input.account_id,&input.session_generation,&input.expected_hash]).map_err(rejected)?;
+        if !row.is_some_and(|row| crate::authorization::allows_own_profile(row.get(0))) { return Ok(false); }
+        let changed = tx.execute("UPDATE legura_credentials SET password_hash=$1 WHERE user_id=$2 AND password_hash=$3", &[&input.new_hash,&input.account_id,&input.expected_hash]).map_err(rejected)?;
+        if changed != 1 { return Ok(false); }
+        let changed = tx.execute("UPDATE legura_users SET session_generation=$1 WHERE id=$2 AND session_generation=$3", &[&generation,&input.account_id,&input.session_generation]).map_err(rejected)?;
+        if changed != 1 { return Err(AxNativeError::Rejected); }
+        tx.commit().map_err(rejected)?;
+        Ok(true)
+    })
 }
 
 pub fn register(

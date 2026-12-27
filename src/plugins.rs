@@ -71,10 +71,16 @@ struct PluginCatalog {
 }
 
 fn catalog(db: &Connection, fallback: bool) -> rusqlite::Result<PluginCatalog> {
+    catalog_with(|id| plugin_enabled(db, id, fallback))
+}
+
+fn catalog_with<E>(
+    mut get_enabled: impl FnMut(&str) -> Result<bool, E>,
+) -> Result<PluginCatalog, E> {
     let entries = BUILTIN_PLUGINS
         .iter()
         .map(|definition| {
-            let enabled = plugin_enabled(db, definition.id, fallback)?;
+            let enabled = get_enabled(definition.id)?;
             Ok(PluginEntry {
                 id: definition.id.into(),
                 title: definition.title.into(),
@@ -92,13 +98,57 @@ fn catalog(db: &Connection, fallback: bool) -> rusqlite::Result<PluginCatalog> {
                 ),
             })
         })
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        .collect::<Result<Vec<_>, E>>()?;
     Ok(PluginCatalog {
         legura_version: env!("CARGO_PKG_VERSION").into(),
         bricktory: entries
             .iter()
             .any(|entry| entry.id == "bricktory" && entry.enabled),
         entries,
+    })
+}
+
+pub(crate) fn pg_enabled(
+    db: &mut impl postgres::GenericClient,
+    id: &str,
+    fallback: bool,
+) -> Result<bool, postgres::Error> {
+    Ok(db
+        .query_opt("SELECT enabled FROM legura_plugins WHERE id=$1", &[&id])?
+        .map_or(id == "bricktory" && fallback, |row| {
+            row.get::<_, i32>(0) == 1
+        }))
+}
+
+pub fn register_postgres(
+    registry: &mut AxNativeRegistry,
+    db: crate::postgres_local::Database,
+    fallback: bool,
+) -> Result<(), AxNativeError> {
+    use crate::postgres_local::{active_role, rejected};
+    let catalog_db = db.clone();
+    registry.register("legura.plugins.catalog", move |_: ()| {
+        let mut connection = catalog_db.connect()?;
+        catalog_with(|id| pg_enabled(&mut *connection, id, fallback)).map_err(rejected)
+    })?;
+    registry.register("legura.plugins.is_known", |id: String| {
+        Ok::<_, AxNativeError>(is_known(&id))
+    })?;
+    let details_db = db.clone();
+    registry.register("legura.plugins.detail", move |id: String| {
+        let mut connection = details_db.connect()?;
+        let catalog =
+            catalog_with(|id| pg_enabled(&mut *connection, id, fallback)).map_err(rejected)?;
+        Ok::<_, AxNativeError>(catalog.entries.into_iter().find(|entry| entry.id == id))
+    })?;
+    registry.register("legura.plugins.set_enabled", move |input: SetEnabled| {
+        if !is_known(&input.plugin) { return Ok(false); }
+        let mut connection = db.connect()?;
+        let mut tx = connection.transaction().map_err(rejected)?;
+        if active_role(&mut tx, &input.actor_id, true).map_err(rejected)?.as_deref() != Some("admin") { return Ok(false); }
+        tx.execute("INSERT INTO legura_plugins(id,enabled) VALUES ($1,$2) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled", &[&input.plugin, &i32::from(input.enabled)]).map_err(rejected)?;
+        tx.commit().map_err(rejected)?;
+        Ok::<_, AxNativeError>(true)
     })
 }
 

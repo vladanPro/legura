@@ -98,7 +98,16 @@ pub(crate) fn read_verified_image(
         .optional()
         .map_err(|_| Unavailable)?
         .ok_or(NotFound)?;
-    let (actual_store, mime, size, width, height, hash) = metadata;
+    verify_image(storage, store, key, metadata)
+}
+
+pub(crate) fn verify_image(
+    storage: &impl ObjectStorage,
+    store: &StoreId,
+    key: ObjectKey,
+    (actual_store, mime, size, width, height, hash): (String, String, u64, u32, u32, String),
+) -> Result<PrivateMedia, MediaReadError> {
+    use MediaReadError::Unavailable;
     let actual_store = StoreId::parse(&actual_store).map_err(|_| Unavailable)?;
     if &actual_store != store
         || size == 0
