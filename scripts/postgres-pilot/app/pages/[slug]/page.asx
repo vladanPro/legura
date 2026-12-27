@@ -1,0 +1,9 @@
+page PilotPageDetail() {
+  data entry: PilotPublicPage = loadPilotPage(params.slug)
+  return ASX {
+    <article>
+      <h1>{entry.title}</h1>
+      <p>{entry.body}</p>
+    </article>
+  }
+}

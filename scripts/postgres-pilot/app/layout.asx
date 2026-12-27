@@ -1,0 +1,3 @@
+page PilotLayout() {
+  return ASX { <Slot /> }
+}

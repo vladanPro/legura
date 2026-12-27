@@ -1,0 +1,10 @@
+page PilotPageList() {
+  data pages: PilotPublicPage[] = loadPilotPageList()
+  return ASX {
+    <ul>
+      <Each items={pages} as="entry">
+        <li>{entry.title}</li>
+      </Each>
+    </ul>
+  }
+}

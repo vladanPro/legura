@@ -1,0 +1,5 @@
+export query loadPilotPage(slug: String) -> PilotPublicPage {
+  data entry = db.legura_pages.where({ slug: input.slug, status: "published" }).first()
+  require entry else notFound()
+  return entry
+}
