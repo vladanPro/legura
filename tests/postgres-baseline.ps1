@@ -3,12 +3,14 @@ param(
   [Parameter(Mandatory)][string] $AxCli,
   [string] $Scratch = [IO.Path]::GetTempPath(),
   [switch] $Cms,
+  [switch] $Recovery,
   [string] $BuildTarget = '',
   [ValidateRange(1024, 65535)][int] $HttpPort = 3997,
   [ValidateRange(1024, 65535)][int] $Port = 55478
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Recovery -and !$Cms) { throw '-Recovery requires -Cms' }
 $repo = Split-Path $PSScriptRoot
 $migrations = Join-Path $repo 'db/postgres-migrations'
 $scratchRoot = Join-Path (Resolve-Path -LiteralPath $Scratch) ('legura-postgres-baseline-' + [guid]::NewGuid().ToString('N'))
@@ -53,7 +55,7 @@ try {
     if ($count -ne '0') { throw 'Rollback left product tables or views behind' }
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Write-Host 'PASS: PostgreSQL baseline, guards, starters, rollback and reapply'
-    if ($Cms) { & (Join-Path $PSScriptRoot 'postgres-cms.ps1') -AxCli $AxCli -Artifacts $scratchRoot -Port $HttpPort -BuildTarget $BuildTarget }
+    if ($Cms) { & (Join-Path $PSScriptRoot 'postgres-cms.ps1') -AxCli $AxCli -Artifacts $scratchRoot -Port $HttpPort -BuildTarget $BuildTarget -PgBin $PgBin -Recovery:$Recovery }
   } finally { Pop-Location }
 } finally {
   if ($server) { Invoke-Tool "$PgBin/pg_ctl.exe" @('stop', '-D', $cluster, '-m', 'fast', '-w') }
