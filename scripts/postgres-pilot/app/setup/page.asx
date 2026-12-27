@@ -1,0 +1,4 @@
+page Setup() {
+  data title: String = loadSetup()
+  return ASX { <h1>{title}</h1> }
+}

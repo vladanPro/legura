@@ -1,0 +1,21 @@
+query requirePilotOwner() -> String {
+  require Auth.subject else forbidden()
+  data installation = db.legura_installation.where({ id: 1, admin_id: Auth.subject }).first()
+  require installation else forbidden()
+  return Auth.subject
+}
+
+action CreatePilotPage(slug: String, title: String, body: String) {
+  data owner = requirePilotOwner()
+  data id = Uuid.new()
+  db.legura_pages.insert({ id: id, slug: input.slug, title: input.title, body: input.body, status: "draft" })
+  return redirect("/admin")
+}
+
+action PublishPilotPage(slug: String) {
+  data owner = requirePilotOwner()
+  data page = db.legura_pages.where({ slug: input.slug }).first()
+  require page else notFound()
+  db.legura_pages.where({ slug: input.slug }).update({ status: "published" })
+  return redirect("/admin")
+}

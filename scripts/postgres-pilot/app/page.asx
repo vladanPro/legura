@@ -1,0 +1,3 @@
+page PilotHome() {
+  return ASX { <h1>Local Legura Postgres pilot</h1> }
+}

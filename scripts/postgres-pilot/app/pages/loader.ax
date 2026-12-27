@@ -1,0 +1,9 @@
+export type PilotPublicPage {
+  slug: String
+  title: String
+  body: String
+}
+
+export query loadPilotPageList() -> PilotPublicPage[] {
+  return db.legura_pages.where({ status: "published" }).all()
+}

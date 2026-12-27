@@ -1,0 +1,3 @@
+page PilotAdmin() {
+  return ASX { <h1>Local pilot editor</h1> }
+}
