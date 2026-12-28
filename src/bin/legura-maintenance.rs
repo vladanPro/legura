@@ -145,6 +145,11 @@ fn run() -> Result<()> {
             let count = legura::postgres_recovery::restore(&AxEnv::from_env(), Path::new(bin), Path::new(bundle), database.to_str().context("Database name must be UTF-8")?, Path::new(media))?;
             println!("Restored a NEW inactive PostgreSQL database and media directory ({count} objects). Use independent session secrets before startup.");
         }
+        [command, source, store, input_media, database, output_media, confirmation] if command == "sqlite-to-postgres" && confirmation == "--offline" => {
+            let report = legura::sqlite_to_postgres::migrate(&AxEnv::from_env(), Path::new(source), store.to_str().context("Store ID must be UTF-8")?, Path::new(input_media), database.to_str().context("Database name must be UTF-8")?, Path::new(output_media))?;
+            println!("{}", serde_json::to_string(&report)?);
+            eprintln!("Migrated to a NEW inactive PostgreSQL database and media directory; the SQLite source and configuration were not changed. Use fresh session secrets before startup.");
+        }
         _ => bail!(concat!(
             "usage: legura-maintenance config-local <package-directory> | config-https <package-directory> <private-data-directory> | init <new-database-file>",
             " | backup <database-file> <new-backup-directory> | verify <backup-directory>",
@@ -161,7 +166,8 @@ fn run() -> Result<()> {
             " | config-recovery <archive> <inactive-recovery-directory> <package-directory> <https|local-http>",
             " | postgres-backup <pg-bin> <store-id> <private-media-directory> <new-bundle-directory> --offline",
             " | postgres-verify <bundle-directory>",
-            " | postgres-restore <pg-bin> <bundle-directory> <new-database-name> <new-media-directory> --offline"
+            " | postgres-restore <pg-bin> <bundle-directory> <new-database-name> <new-media-directory> --offline",
+            " | sqlite-to-postgres <sqlite-file> <store-id> <source-media-directory> <new-database-name> <new-media-directory> --offline"
         )),
     }
     Ok(())

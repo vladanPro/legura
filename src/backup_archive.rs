@@ -112,6 +112,16 @@ fn snapshot_live(source: &Path, target: &Path, budget: Duration) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn with_sqlite_snapshot<T>(
+    source: &Path,
+    use_snapshot: impl FnOnce(&Path) -> Result<T>,
+) -> Result<T> {
+    let workspace = SnapshotWorkspace::new()?;
+    let snapshot = workspace.0.join("snapshot.sqlite");
+    snapshot_live(source, &snapshot, Duration::from_secs(60))?;
+    use_snapshot(&snapshot)
+}
+
 /// Capture a consistent SQLite snapshot (including committed WAL pages), then
 /// archive only that snapshot's immutable referenced objects. This is not a
 /// complete CMS compatibility check or a restore implementation.

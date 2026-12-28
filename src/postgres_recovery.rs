@@ -48,7 +48,7 @@ struct Manifest {
     objects: Vec<MediaRecord>,
 }
 
-fn config(env: &AxEnv) -> Result<Config> {
+pub(crate) fn config(env: &AxEnv) -> Result<Config> {
     let config = crate::postgres_local::local_config(env)?
         .context("Set a direct loopback PostgreSQL connection with sslmode=disable")?;
     ensure!(
@@ -111,7 +111,7 @@ fn tool(bin: &Path, name: &str, config: &Config) -> Result<Command> {
     Ok(command)
 }
 
-fn new_dir(path: &Path) -> Result<()> {
+pub(crate) fn new_dir(path: &Path) -> Result<()> {
     let builder = fs::DirBuilder::new();
     #[cfg(unix)]
     let builder = {
@@ -126,7 +126,7 @@ fn new_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn create_file(path: &Path) -> Result<fs::File> {
+pub(crate) fn create_file(path: &Path) -> Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -394,7 +394,7 @@ pub fn verify(bundle: &Path) -> Result<usize> {
     Ok(validate_bundle(bundle)?.0.objects.len())
 }
 
-fn valid_database_name(name: &str) -> bool {
+pub(crate) fn valid_database_name(name: &str) -> bool {
     (1..=63).contains(&name.len())
         && name.as_bytes()[0].is_ascii_lowercase()
         && name

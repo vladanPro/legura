@@ -35,4 +35,5 @@ pub mod published_image;
 pub mod recovery_config;
 pub mod spark_seo;
 pub mod spark_settings;
+pub mod sqlite_to_postgres;
 pub mod storage;
