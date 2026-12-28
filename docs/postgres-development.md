@@ -1,6 +1,6 @@
 # PostgreSQL development
 
-The PostgreSQL profile is for a **new local installation** using the compiled server, a direct loopback connection, and the `legura` schema as the role's search path. It is not a switch for an existing installation, a SQLite data importer, or a production installation guide. PostgreSQL mode does not open a SQLite database. SQLite remains the default for the existing installer and maintenance tools.
+The PostgreSQL profile uses the compiled server, a direct loopback connection, and the `legura` schema as the role's search path. PostgreSQL mode does not open a SQLite database. To move an existing installation, use the separate offline [SQLite migration](#migrate-an-existing-sqlite-installation) into a new database rather than switching the driver in place. This is not a production installation guide. SQLite remains the default for the existing installer and maintenance tools.
 
 SQLite continues to use `db/migrations` with its existing history. `db/postgres-migrations` is a separate ledger for new PostgreSQL databases. Do not apply both directories to the same database. The baseline includes the product tables, seeded settings, account and media constraints, and the PostgreSQL session-store schema that Axonyx expects.
 
@@ -49,4 +49,4 @@ legura-maintenance sqlite-to-postgres <sqlite-file> <store-id> <source-media-dir
 
 The importer validates the SQLite snapshot and upgrades **only its temporary copy** when needed. It copies product rows and verified images, preserving IDs, credentials, publication state and media links. It does not import SQLite migration history, sessions, or unreferenced files. Pending media cleanup, unsupported schemas, missing/corrupt images, broken links and existing destinations cause the command to refuse. Use a new name and directory to retry a failed import; partial destinations are left inactive.
 
-After verification, point a separate Legura configuration at the new PostgreSQL database and media directory and use new independent session secrets. Keep the SQLite installation and its media as a rollback source. `-Cms -Migration` runs a real SQLite-to-PostgreSQL rehearsal locally, including login, draft privacy and private/public media access.
+After verification, point a separate Legura configuration at the new PostgreSQL database and media directory and use new independent session secrets. Keep the SQLite installation and its media as a rollback source. `-Cms -Migration` runs a real SQLite-to-PostgreSQL rehearsal locally, including login, draft privacy and private/public media access. The Ubuntu CI job runs both rehearsals with `-Cms -Recovery -Migration` on the same isolated PostgreSQL cluster, with separate destination databases and media directories.
