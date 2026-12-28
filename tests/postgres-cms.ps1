@@ -1,5 +1,5 @@
 # Called by postgres-baseline.ps1 -Cms with its isolated loopback database.
-param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget, [string] $PgBin, [switch] $Recovery)
+param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget, [string] $PgBin, [switch] $Recovery, [switch] $Migration)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 foreach ($file in @('.env', '.env.local', '.env.production')) {
@@ -139,12 +139,84 @@ function Test-Recovery([string] $ImageKey, [string] $OwnerPassword, [string] $So
   Expect (Send "/api/media/$ImageKey" -Cookie $SourceCookie) 200 'Source data and session remain intact'
 }
 
+function Test-SqliteMigration {
+  $maintenance = Join-Path $env:CARGO_TARGET_DIR "debug/legura-maintenance$suffix"
+  $sqlite = Join-Path $Artifacts 'source-cms.sqlite'
+  $sqliteMedia = Join-Path $Artifacts 'sqlite-media'
+  $migratedMedia = Join-Path $Artifacts 'migrated-media'
+  [IO.Directory]::CreateDirectory($sqliteMedia) | Out-Null
+  $postgresUrl = $env:AX_SECRET_DB_URL
+  $originalMedia = $env:AX_SECRET_MEDIA_ROOT
+  $originalKey = $env:AX_SECRET_SESSION_KEY
+  Stop-Cms
+  try {
+    Invoke-Maintenance @('init', $sqlite)
+    $env:AX_SECRET_DB_DIALECT = 'sqlite'
+    $env:AX_SECRET_DB_URL = "sqlite:$sqlite"
+    $env:AX_SECRET_MEDIA_ROOT = $sqliteMedia
+    Start-Cms
+    $password = [guid]::NewGuid().ToString('N')
+    $anonymous = Send '/__axonyx/csrf'
+    $installed = Send '/__axonyx/action?path=%2Fsetup&name=Install' @{ siteName = 'SQLite Migration Proof'; email = 'sqlite-owner@example.test'; password = $password; setupToken = $env:AX_SECRET_SETUP_TOKEN; starter = 'basic' } ($anonymous.Cookies -join '; ') ($anonymous.Body | ConvertFrom-Json).token
+    Expect $installed 303 'Install real source CMS on SQLite'
+    $cookie = $installed.Cookies -join '; '
+    $proof = ((Send '/__axonyx/csrf' -Cookie $cookie).Body | ConvertFrom-Json).token
+    Expect (Send '/__axonyx/action?path=%2Fadmin%2Fpages%2Fnew&name=CreatePage' @{ title = 'SQLite draft'; slug = 'sqlite-draft'; body = 'A private SQLite draft.'; editor = 'pages' } $cookie $proof) 303 'Create source draft'
+    $image = [IO.File]::ReadAllBytes((Join-Path $project 'public/plugins/bricktory-preview.jpg'))
+    Expect (Send '/__axonyx/action?path=%2Fadmin%2Fmedia&name=UploadLibraryImageAndReturn' -Cookie $cookie -Proof $proof -Image $image) 303 'Upload on source SQLite'
+    $asset = @(Get-ChildItem -LiteralPath $sqliteMedia -File)
+    if ($asset.Count -ne 1 -or $asset[0].Name -cnotmatch '^[0-9a-f]{64}$') { throw 'Expected one source image' }
+    $id = $asset[0].Name
+    $postId = '00000000-0000-4000-8000-000000000003'
+    Expect (Send "/__axonyx/action?path=%2Fadmin%2Fposts%2F$postId%2Fimage&name=SetPostImage" @{ id = $postId; media_id = $id; alt = 'Migrated featured image' } $cookie $proof) 303 'Attach featured image on SQLite'
+    Expect (Send "/api/post-images/hello-world/$id") 200 'Source published image'
+    Stop-Cms
+    $sourceHash = (Get-FileHash -LiteralPath $sqlite).Hash
+    $imageHash = (Get-FileHash -LiteralPath $asset[0].FullName).Hash
+    $env:AX_SECRET_DB_DIALECT = 'postgres'
+    $env:AX_SECRET_DB_URL = $postgresUrl
+    Invoke-Maintenance @('sqlite-to-postgres', $sqlite, 'local-media', $sqliteMedia, 'postgres', $migratedMedia, '--offline') -Refused
+    if (Test-Path -LiteralPath $migratedMedia) { throw 'Refused migration created a media directory' }
+    Invoke-Maintenance @('sqlite-to-postgres', $sqlite, 'local-media', $sqliteMedia, 'legura_migrated', $migratedMedia, '--offline')
+    if ($sourceHash -ne (Get-FileHash -LiteralPath $sqlite).Hash -or $imageHash -ne (Get-FileHash -LiteralPath $asset[0].FullName).Hash) { throw 'Migration altered its SQLite source or image' }
+    if ($imageHash -ne (Get-FileHash -LiteralPath (Join-Path $migratedMedia $id)).Hash) { throw 'Migrated image differs from SQLite bytes' }
+    $env:AX_SECRET_DB_URL = $postgresUrl.Replace('/postgres?', '/legura_migrated?')
+    $env:AX_SECRET_MEDIA_ROOT = $migratedMedia
+    # Keep the old key briefly in this fixture: a missing session row must deny the cookie.
+    Start-Cms
+    Expect (Send '/admin' -Cookie $cookie) 403 'SQLite session was not imported'
+    Stop-Cms
+    $env:AX_SECRET_SESSION_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+    Start-Cms
+    Expect (Send '/setup') 403 'Migrated site needs no new setup'
+    Expect (Send '/pages/about') 200 'Migrated public page'
+    Expect (Send '/pages/sqlite-draft') 404 'Migrated draft stayed private'
+    Expect (Send "/api/media/$id") 403 'Migrated media library stayed private'
+    Expect (Send "/api/post-images/hello-world/$id") 200 'Migrated post image and association'
+    $fresh = Send '/__axonyx/csrf'
+    $login = Send '/__axonyx/action?path=%2Flogin&name=SignIn' @{ email = 'sqlite-owner@example.test'; password = $password } ($fresh.Cookies -join '; ') ($fresh.Body | ConvertFrom-Json).token
+    Expect $login 303 'Migrated owner signs in with existing credentials'
+    $migratedCookie = $login.Cookies -join '; '
+    Expect (Send "/api/media/$id" -Cookie $migratedCookie) 200 'Migrated private image available to owner'
+    $pages = Send '/admin/pages' -Cookie $migratedCookie
+    Expect $pages 200 'Migrated admin pages'
+    if ($pages.Body -notmatch 'SQLite draft') { throw 'Migrated draft missing from owner list' }
+    Write-Host 'PASS: real SQLite to PostgreSQL CMS migration, unchanged source, existing login, drafts and private/public images'
+  } finally {
+    Stop-Cms
+    $env:AX_SECRET_DB_DIALECT = 'postgres'
+    $env:AX_SECRET_DB_URL = $postgresUrl
+    $env:AX_SECRET_MEDIA_ROOT = $originalMedia
+    $env:AX_SECRET_SESSION_KEY = $originalKey
+  }
+}
+
 Push-Location $project
 try {
   & ./scripts/editor-assets.ps1 -Task install
   & $AxCli build --clean --compiled
   if ($LASTEXITCODE -ne 0) { throw 'Actual Legura build failed' }
-  if ($Recovery) {
+  if ($Recovery -or $Migration) {
     & cargo build --locked --bin legura-maintenance
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL maintenance tool build failed' }
   }
@@ -207,6 +279,7 @@ try {
   $afterChange = Send '/__axonyx/csrf'
   Expect (Send '/__axonyx/action?path=%2Flogin&name=SignIn' @{ email = 'owner@example.test'; password = $newPassword } ($afterChange.Cookies -join '; ') ($afterChange.Body | ConvertFrom-Json).token) 303 'New password sign-in'
   if (Get-ChildItem -LiteralPath $project -File -Recurse -Include '*.db','*.sqlite','*.sqlite3' | Select-Object -First 1) { throw 'Unexpected SQLite file in the isolated checkout' }
+  if ($Migration) { Test-SqliteMigration }
   Write-Host 'PASS: actual Legura compiled server, PostgreSQL install, login, admin/pages, public starter, draft isolation and app restart'
 } finally {
   Stop-Cms

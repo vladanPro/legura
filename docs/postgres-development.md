@@ -38,3 +38,15 @@ The bundle contains a custom PostgreSQL dump and the exact media files reference
 Restore never overwrites a database or directory. If it fails after creating a destination, the partial destination stays inactive for inspection; use a new name and directory to retry. A successful restore also stays inactive until you explicitly configure the CMS. Keep the same media store ID, set the database as the new app target, and use fresh independent session secrets.
 
 Add `-Cms -Recovery` to the smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Legura CI runs the same smoke on Ubuntu with PostgreSQL 16 and the published Axonyx CLI. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, remote TLS, and PostgreSQL offline account recovery.
+
+## Migrate an existing SQLite installation
+
+This is a local, offline copy operation. Stop Legura and other writers first. Use an existing SQLite file or a frozen copy that includes committed WAL data, and the private media directory from the same installation. For an installation with no media, provide an existing empty directory. Set the source installation's actual media store ID. The PostgreSQL connection must target a loopback maintenance database with permission to create a new database.
+
+```text
+legura-maintenance sqlite-to-postgres <sqlite-file> <store-id> <source-media-dir> <new-db-name> <new-private-media-dir> --offline
+```
+
+The importer validates the SQLite snapshot and upgrades **only its temporary copy** when needed. It copies product rows and verified images, preserving IDs, credentials, publication state and media links. It does not import SQLite migration history, sessions, or unreferenced files. Pending media cleanup, unsupported schemas, missing/corrupt images, broken links and existing destinations cause the command to refuse. Use a new name and directory to retry a failed import; partial destinations are left inactive.
+
+After verification, point a separate Legura configuration at the new PostgreSQL database and media directory and use new independent session secrets. Keep the SQLite installation and its media as a rollback source. `-Cms -Migration` runs a real SQLite-to-PostgreSQL rehearsal locally, including login, draft privacy and private/public media access.
