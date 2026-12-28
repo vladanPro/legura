@@ -17,6 +17,12 @@ $scratchRoot = Join-Path (Resolve-Path -LiteralPath $Scratch) ('legura-postgres-
 $cluster = Join-Path $scratchRoot 'pg'
 $log = Join-Path $scratchRoot 'postgres.log'
 $password = [guid]::NewGuid().ToString('N')
+$suffix = if ($IsWindows) { '.exe' } else { '' }
+$initdb = Join-Path $PgBin "initdb$suffix"
+$pgCtl = Join-Path $PgBin "pg_ctl$suffix"
+$psql = Join-Path $PgBin "psql$suffix"
+$serverOptions = "-h 127.0.0.1 -p $Port"
+if (!$IsWindows) { $serverOptions += ' -c unix_socket_directories=' }
 $pg = @('-X', '-h', '127.0.0.1', '-p', "$Port", '-U', 'legura_test', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1')
 $server = $false
 
@@ -28,15 +34,18 @@ function Invoke-Tool([string] $Exe, [string[]] $Arguments) {
 [IO.Directory]::CreateDirectory($scratchRoot) | Out-Null
 Write-Host "Local test artifacts: $scratchRoot"
 try {
+  foreach ($variable in @(Get-ChildItem Env: | Where-Object Name -Match '^PG')) {
+    Remove-Item -LiteralPath "Env:$($variable.Name)"
+  }
   $passFile = Join-Path $scratchRoot 'init-password.tmp'
   try {
     [IO.File]::WriteAllText($passFile, $password)
-    Invoke-Tool "$PgBin/initdb.exe" @('-D', $cluster, '-U', 'legura_test', '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C', "--pwfile=$passFile")
+    Invoke-Tool $initdb @('-D', $cluster, '-U', 'legura_test', '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C', "--pwfile=$passFile")
   } finally { if (Test-Path -LiteralPath $passFile) { Remove-Item -LiteralPath $passFile } }
-  Invoke-Tool "$PgBin/pg_ctl.exe" @('start', '-D', $cluster, '-l', $log, '-o', "-h 127.0.0.1 -p $Port", '-w')
+  Invoke-Tool $pgCtl @('start', '-D', $cluster, '-l', $log, '-o', $serverOptions, '-w')
   $server = $true
   $env:PGPASSWORD = $password
-  Invoke-Tool "$PgBin/psql.exe" ($pg + @('-c', 'CREATE SCHEMA legura; ALTER ROLE legura_test SET search_path = legura;'))
+  Invoke-Tool $psql ($pg + @('-c', 'CREATE SCHEMA legura; ALTER ROLE legura_test SET search_path = legura;'))
 
   [IO.File]::WriteAllText((Join-Path $scratchRoot 'Axonyx.toml'), "[app]`nname = `"legura-baseline-test`"`n")
   Push-Location $scratchRoot
@@ -49,14 +58,14 @@ try {
     $env:AX_SECRET_DB_URL = "postgresql://legura_test:${password}@127.0.0.1:${Port}/postgres?sslmode=disable"
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
-    Invoke-Tool "$PgBin/psql.exe" ($pg + @('-f', (Join-Path $PSScriptRoot 'postgres-baseline.sql')))
+    Invoke-Tool $psql ($pg + @('-f', (Join-Path $PSScriptRoot 'postgres-baseline.sql')))
     Invoke-Tool $AxCli @('db', 'rollback', '--dir', $migrations)
-    $count = Invoke-Tool "$PgBin/psql.exe" ($pg + @('-Atc', "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'legura' AND table_name <> '_axonyx_migrations';"))
+    $count = Invoke-Tool $psql ($pg + @('-Atc', "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'legura' AND table_name <> '_axonyx_migrations';"))
     if ($count -ne '0') { throw 'Rollback left product tables or views behind' }
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Write-Host 'PASS: PostgreSQL baseline, guards, starters, rollback and reapply'
     if ($Cms) { & (Join-Path $PSScriptRoot 'postgres-cms.ps1') -AxCli $AxCli -Artifacts $scratchRoot -Port $HttpPort -BuildTarget $BuildTarget -PgBin $PgBin -Recovery:$Recovery }
   } finally { Pop-Location }
 } finally {
-  if ($server) { Invoke-Tool "$PgBin/pg_ctl.exe" @('stop', '-D', $cluster, '-m', 'fast', '-w') }
+  if ($server) { Invoke-Tool $pgCtl @('stop', '-D', $cluster, '-m', 'fast', '-w') }
 }

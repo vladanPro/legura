@@ -18,6 +18,7 @@ $env:AX_SECRET_MEDIA_STORE_ID = 'local-media'
 $env:AXONYX_HOST = '127.0.0.1'
 $env:AXONYX_PORT = "$Port"
 $env:CARGO_TARGET_DIR = if ($BuildTarget) { [IO.Path]::GetFullPath($BuildTarget) } else { Join-Path $Artifacts 'target' }
+$suffix = if ($IsWindows) { '.exe' } else { '' }
 $base = "http://127.0.0.1:$Port"
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect = $false
@@ -57,7 +58,15 @@ function Expect([hashtable] $Response, [int] $Status, [string] $Step) {
 }
 
 function Start-Cms {
-  $script:process = Start-Process -FilePath (Join-Path $env:CARGO_TARGET_DIR 'release/axonyx-production.exe') -WorkingDirectory $project -RedirectStandardError (Join-Path $Artifacts 'cms.err') -RedirectStandardOutput (Join-Path $Artifacts 'cms.out') -PassThru -WindowStyle Hidden
+  $options = @{
+    FilePath = Join-Path $env:CARGO_TARGET_DIR "release/axonyx-production$suffix"
+    WorkingDirectory = $project
+    RedirectStandardError = Join-Path $Artifacts 'cms.err'
+    RedirectStandardOutput = Join-Path $Artifacts 'cms.out'
+    PassThru = $true
+  }
+  if ($IsWindows) { $options.WindowStyle = 'Hidden' }
+  $script:process = Start-Process @options
   for ($i = 0; $i -lt 60; $i++) {
     if ($script:process.HasExited) { throw "Actual Legura server failed to start; see $Artifacts/cms.err" }
     try { if ((Send '/__axonyx/health').Status -eq 200) { return } } catch { }
@@ -80,7 +89,7 @@ function Invoke-Maintenance([string[]] $Arguments, [switch] $Refused) {
 }
 
 function Test-Recovery([string] $ImageKey, [string] $OwnerPassword, [string] $SourceCookie) {
-  $maintenance = Join-Path $env:CARGO_TARGET_DIR 'debug/legura-maintenance.exe'
+  $maintenance = Join-Path $env:CARGO_TARGET_DIR "debug/legura-maintenance$suffix"
   $bundle = Join-Path $Artifacts 'postgres-backup'
   $recoveredMedia = Join-Path $Artifacts 'recovered-media'
   $sourceUrl = $env:AX_SECRET_DB_URL
