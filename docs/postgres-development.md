@@ -21,4 +21,20 @@ Add `-Cms` to the same command from a dedicated checkout without any `.env` file
 
 For the native PostgreSQL path, use `AX_SECRET_DB_DIALECT=postgres`, `AX_SECRET_DB_TRANSPORT=direct`, and a PostgreSQL URL with an IP loopback host and `sslmode=disable`; remote targets are intentionally rejected. Set the database role's `search_path` to `legura` and run `cargo ax db migrate --dir db/postgres-migrations` before starting the server. Do not use the existing SQLite `local.ps1` launcher for this profile.
 
-Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, add remote TLS configuration, and provide backup, restore and offline account recovery for the PostgreSQL database and media together.
+## Back up and rehearse recovery
+
+Use the `legura-maintenance` binary with local PostgreSQL client tools from the server's major version. Stop the CMS and all other database and media writers first. `--offline` confirms that operator step; it does not stop a process. Use a private parent directory for the bundle and restored media, especially on Windows where access controls are inherited.
+
+Set the source connection in `AX_SECRET_DB_URL` and `AX_SECRET_DB_DIALECT=postgres` before backup. For restore, connect to a local maintenance database on the destination server with a role allowed to create a database. Do not put the password in the command arguments.
+
+```text
+legura-maintenance postgres-backup <pg-bin> <store-id> <private-media-dir> <new-bundle-dir> --offline
+legura-maintenance postgres-verify <bundle-dir>
+legura-maintenance postgres-restore <pg-bin> <bundle-dir> <new-db-name> <new-private-media-dir> --offline
+```
+
+The bundle contains a custom PostgreSQL dump and the exact media files referenced by its catalog. Pending media cleanup must be resolved before backup. The bundle does not contain live session rows, server roles, configuration or session secrets. Protect it as private data: it contains unpublished content and password hashes. Checksums verify integrity, not authenticity; restore only trusted Legura backups.
+
+Restore never overwrites a database or directory. If it fails after creating a destination, the partial destination stays inactive for inspection; use a new name and directory to retry. A successful restore also stays inactive until you explicitly configure the CMS. Keep the same media store ID, set the database as the new app target, and use fresh independent session secrets.
+
+Add `-Cms -Recovery` to the Windows smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, remote TLS, and PostgreSQL offline account recovery.

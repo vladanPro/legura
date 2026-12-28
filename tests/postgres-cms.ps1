@@ -1,5 +1,5 @@
 # Called by postgres-baseline.ps1 -Cms with its isolated loopback database.
-param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget)
+param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget, [string] $PgBin, [switch] $Recovery)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 foreach ($file in @('.env', '.env.local', '.env.production')) {
@@ -70,11 +70,75 @@ function Stop-Cms {
   if ($script:process -and !$script:process.HasExited) { Stop-Process -Id $script:process.Id; $script:process.WaitForExit() }
 }
 
+function Invoke-Maintenance([string[]] $Arguments, [switch] $Refused) {
+  $result = & $maintenance @Arguments 2>&1
+  if ($Refused) {
+    if ($LASTEXITCODE -eq 0) { throw 'Unsafe backup or restore was unexpectedly accepted' }
+  } elseif ($LASTEXITCODE -ne 0) {
+    throw "PostgreSQL maintenance failed: $($result -join ' ')"
+  }
+}
+
+function Test-Recovery([string] $ImageKey, [string] $OwnerPassword, [string] $SourceCookie) {
+  $maintenance = Join-Path $env:CARGO_TARGET_DIR 'debug/legura-maintenance.exe'
+  $bundle = Join-Path $Artifacts 'postgres-backup'
+  $recoveredMedia = Join-Path $Artifacts 'recovered-media'
+  $sourceUrl = $env:AX_SECRET_DB_URL
+  $sourceMedia = $env:AX_SECRET_MEDIA_ROOT
+  $sourceSession = $env:AX_SECRET_SESSION_KEY
+  Stop-Cms
+  try {
+    Invoke-Maintenance @('postgres-backup', $PgBin, 'local-media', $sourceMedia, $bundle, '--offline')
+    Invoke-Maintenance @('postgres-verify', $bundle)
+    Invoke-Maintenance @('postgres-backup', $PgBin, 'local-media', $sourceMedia, $bundle, '--offline') -Refused
+    Invoke-Maintenance @('postgres-restore', $PgBin, $bundle, 'postgres', $recoveredMedia, '--offline') -Refused
+    if (Test-Path -LiteralPath $recoveredMedia) { throw 'Refused existing database touched the media destination' }
+    Invoke-Maintenance @('postgres-restore', $PgBin, $bundle, 'must_not_exist', $sourceMedia, '--offline') -Refused
+    $damaged = Join-Path $Artifacts 'damaged-bundle'
+    Copy-Item -LiteralPath $bundle -Destination $damaged -Recurse
+    [IO.File]::AppendAllText((Join-Path $damaged "media/$ImageKey"), 'tampered')
+    Invoke-Maintenance @('postgres-verify', $damaged) -Refused
+    Invoke-Maintenance @('postgres-restore', $PgBin, $damaged, 'damaged_restore', $recoveredMedia, '--offline') -Refused
+    if (Test-Path -LiteralPath $recoveredMedia) { throw 'Refused damaged bundle touched the media destination' }
+    Invoke-Maintenance @('postgres-restore', $PgBin, $bundle, 'legura_recovered', $recoveredMedia, '--offline')
+    Invoke-Maintenance @('postgres-restore', $PgBin, $bundle, 'legura_recovered', (Join-Path $Artifacts 'second-media'), '--offline') -Refused
+    if ((Get-FileHash -LiteralPath (Join-Path $sourceMedia $ImageKey)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $recoveredMedia $ImageKey)).Hash) { throw 'Restored private bytes differ from the source' }
+
+    $env:AX_SECRET_DB_URL = $sourceUrl.Replace('/postgres?', '/legura_recovered?')
+    $env:AX_SECRET_MEDIA_ROOT = $recoveredMedia
+    $env:AX_SECRET_SESSION_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+    Start-Cms
+    Expect (Send '/setup') 403 'Restored installation is already configured'
+    Expect (Send '/admin' -Cookie $SourceCookie) 403 'Source session is not usable'
+    Expect (Send '/pages/private-test') 404 'Restored draft is private'
+    Expect (Send "/api/media/$ImageKey") 403 'Restored image is private'
+    $page = Send '/pages/about'
+    Expect $page 200 'Restored public page'
+    if ($page.Body -notmatch 'PostgreSQL Bricktory proof') { throw 'Restored publication is missing' }
+    $csrf = Send '/__axonyx/csrf'
+    $signedIn = Send '/__axonyx/action?path=%2Flogin&name=SignIn' @{ email = 'owner@example.test'; password = $OwnerPassword } ($csrf.Cookies -join '; ') ($csrf.Body | ConvertFrom-Json).token
+    Expect $signedIn 303 'Restored owner sign-in'
+    Expect (Send "/api/media/$ImageKey" -Cookie ($signedIn.Cookies -join '; ')) 200 'Restored owner media access'
+    Write-Host 'PASS: PostgreSQL and media backup, tamper/no-clobber checks, and real CMS startup from restored data'
+  } finally {
+    Stop-Cms
+    $env:AX_SECRET_DB_URL = $sourceUrl
+    $env:AX_SECRET_MEDIA_ROOT = $sourceMedia
+    $env:AX_SECRET_SESSION_KEY = $sourceSession
+  }
+  Start-Cms
+  Expect (Send "/api/media/$ImageKey" -Cookie $SourceCookie) 200 'Source data and session remain intact'
+}
+
 Push-Location $project
 try {
   & ./scripts/editor-assets.ps1 -Task install
   & $AxCli build --clean --compiled
   if ($LASTEXITCODE -ne 0) { throw 'Actual Legura build failed' }
+  if ($Recovery) {
+    & cargo build --locked --bin legura-maintenance
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL maintenance tool build failed' }
+  }
   Start-Cms
   Expect (Send '/setup') 200 'Setup page'
   $preLogin = Send '/__axonyx/csrf'
@@ -123,6 +187,7 @@ try {
   Expect (Send '/admin/pages' -Cookie $cookie) 200 'Session after application restart'
   Expect (Send '/pages/private-test') 404 'Anonymous draft after application restart'
   Expect (Send "/api/media/$key" -Cookie $cookie) 200 'Owner media read after restart'
+  if ($Recovery) { Test-Recovery $key $password $cookie }
   $proof = ((Send '/__axonyx/csrf' -Cookie $cookie).Body | ConvertFrom-Json).token
   Expect (Send '/__axonyx/action?path=%2Fadmin%2Fmedia&name=DeleteMedia' @{ id = $key; confirmation = 'delete' } $cookie $proof) 303 'Delete unreferenced media'
   Expect (Send "/api/media/$key" -Cookie $cookie) 404 'Deleted media read'

@@ -22,29 +22,9 @@ pub(crate) fn rejected(_: impl std::error::Error) -> AxNativeError {
 
 impl Database {
     pub fn from_env(env: &AxEnv) -> Result<Option<Self>, AxNativeError> {
-        let config = env.database_config().map_err(rejected)?;
-        if config.driver != AxDatabaseDriver::Postgres {
+        let Some(config) = local_config(env)? else {
             return Ok(None);
-        }
-        if config.transport != AxDataTransport::Direct {
-            return Err(AxNativeError::Rejected);
-        }
-        let mut config = config
-            .url
-            .ok_or(AxNativeError::Rejected)?
-            .parse::<Config>()
-            .map_err(rejected)?;
-        if config.get_ssl_mode() != SslMode::Disable
-            || config.get_hosts().len() != 1
-            || !matches!(&config.get_hosts()[0], Host::Tcp(host) if host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
-            || config
-                .get_hostaddrs()
-                .iter()
-                .any(|address| !address.is_loopback())
-        {
-            return Err(AxNativeError::Rejected);
-        }
-        config.connect_timeout(Duration::from_secs(5));
+        };
         let pool = Pool::builder()
             .max_size(8)
             .min_idle(Some(1))
@@ -66,6 +46,33 @@ impl Database {
     pub(crate) fn connect(&self) -> Result<PooledConnection<Manager>, AxNativeError> {
         self.0.get().map_err(rejected)
     }
+}
+
+pub(crate) fn local_config(env: &AxEnv) -> Result<Option<Config>, AxNativeError> {
+    let config = env.database_config().map_err(rejected)?;
+    if config.driver != AxDatabaseDriver::Postgres {
+        return Ok(None);
+    }
+    if config.transport != AxDataTransport::Direct {
+        return Err(AxNativeError::Rejected);
+    }
+    let mut config = config
+        .url
+        .ok_or(AxNativeError::Rejected)?
+        .parse::<Config>()
+        .map_err(rejected)?;
+    if config.get_ssl_mode() != SslMode::Disable
+        || config.get_hosts().len() != 1
+        || !matches!(&config.get_hosts()[0], Host::Tcp(host) if host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
+        || config
+            .get_hostaddrs()
+            .iter()
+            .any(|address| !address.is_loopback())
+    {
+        return Err(AxNativeError::Rejected);
+    }
+    config.connect_timeout(Duration::from_secs(5));
+    Ok(Some(config))
 }
 
 pub(crate) fn active_role(

@@ -29,6 +29,7 @@ pub mod post_dates;
 pub mod post_images;
 pub mod postgres_local;
 mod postgres_media;
+pub mod postgres_recovery;
 pub mod public_metadata;
 pub mod published_image;
 pub mod recovery_config;

@@ -133,6 +133,18 @@ fn run() -> Result<()> {
             restore(Path::new(bundle), Path::new(destination))?;
             println!("Restored to a NEW database. Stop the CMS before switching its database configuration; rotate the session key.");
         }
+        [command, bin, store, media, bundle, confirmation] if command == "postgres-backup" && confirmation == "--offline" => {
+            let count = legura::postgres_recovery::backup(&AxEnv::from_env(), Path::new(bin), store.to_str().context("Store ID must be UTF-8")?, Path::new(media), Path::new(bundle))?;
+            println!("PostgreSQL backup verified with {count} media objects. Protect this directory; it contains private content and credentials.");
+        }
+        [command, bundle] if command == "postgres-verify" => {
+            let count = legura::postgres_recovery::verify(Path::new(bundle))?;
+            println!("PostgreSQL bundle integrity verified ({count} media objects). This is not an authenticity or restore check.");
+        }
+        [command, bin, bundle, database, media, confirmation] if command == "postgres-restore" && confirmation == "--offline" => {
+            let count = legura::postgres_recovery::restore(&AxEnv::from_env(), Path::new(bin), Path::new(bundle), database.to_str().context("Database name must be UTF-8")?, Path::new(media))?;
+            println!("Restored a NEW inactive PostgreSQL database and media directory ({count} objects). Use independent session secrets before startup.");
+        }
         _ => bail!(concat!(
             "usage: legura-maintenance config-local <package-directory> | config-https <package-directory> <private-data-directory> | init <new-database-file>",
             " | backup <database-file> <new-backup-directory> | verify <backup-directory>",
@@ -146,7 +158,10 @@ fn run() -> Result<()> {
             " | archive-check-recovery <archive> <inactive-recovery-directory>",
             " | upgrade-preflight <fresh-candidate-directory> <archive> <inactive-recovery-directory>",
             " | upgrade-rehearse <archive> <new-private-workspace>",
-            " | config-recovery <archive> <inactive-recovery-directory> <package-directory> <https|local-http>"
+            " | config-recovery <archive> <inactive-recovery-directory> <package-directory> <https|local-http>",
+            " | postgres-backup <pg-bin> <store-id> <private-media-directory> <new-bundle-directory> --offline",
+            " | postgres-verify <bundle-directory>",
+            " | postgres-restore <pg-bin> <bundle-directory> <new-database-name> <new-media-directory> --offline"
         )),
     }
     Ok(())
