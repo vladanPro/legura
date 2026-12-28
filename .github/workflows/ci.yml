@@ -91,12 +91,12 @@ jobs:
           fi
       - name: Install published Axonyx CLI
         run: cargo install cargo-axonyx --version '=${{ env.LEGURA_AXONYX_CLI_VERSION }}' --locked --debug
-      - name: Verify real Legura recovery on an isolated PostgreSQL cluster
+      - name: Verify Legura recovery and SQLite migration with media
         shell: pwsh
         run: |
           ./tests/postgres-baseline.ps1 -PgBin /usr/lib/postgresql/16/bin `
             -AxCli (Get-Command cargo-axonyx).Source -Scratch $env:RUNNER_TEMP `
-            -BuildTarget (Join-Path $env:GITHUB_WORKSPACE 'target') -Cms -Recovery
+            -BuildTarget (Join-Path $env:GITHUB_WORKSPACE 'target') -Cms -Recovery -Migration
   source-format:
     name: Axonyx Source Format
     if: github.event_name != 'push'
