@@ -4,7 +4,7 @@ The PostgreSQL profile is for a **new local installation** using the compiled se
 
 SQLite continues to use `db/migrations` with its existing history. `db/postgres-migrations` is a separate ledger for new PostgreSQL databases. Do not apply both directories to the same database. The baseline includes the product tables, seeded settings, account and media constraints, and the PostgreSQL session-store schema that Axonyx expects.
 
-## Verify the baseline on Windows
+## Verify the baseline locally
 
 Run the smoke test in a new PowerShell process, passing local PostgreSQL binaries and the Axonyx CLI. It starts its own loopback cluster, provisions a `legura` schema, applies the baseline twice, tests its behavior, and verifies rollback and reapplication. It stops the cluster and retains the scratch log. It does not use your `.env` or an existing database.
 
@@ -37,4 +37,4 @@ The bundle contains a custom PostgreSQL dump and the exact media files reference
 
 Restore never overwrites a database or directory. If it fails after creating a destination, the partial destination stays inactive for inspection; use a new name and directory to retry. A successful restore also stays inactive until you explicitly configure the CMS. Keep the same media store ID, set the database as the new app target, and use fresh independent session secrets.
 
-Add `-Cms -Recovery` to the Windows smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, remote TLS, and PostgreSQL offline account recovery.
+Add `-Cms -Recovery` to the smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Legura CI runs the same smoke on Ubuntu with PostgreSQL 16 and the published Axonyx CLI. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, remote TLS, and PostgreSQL offline account recovery.
