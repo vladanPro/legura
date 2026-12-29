@@ -97,6 +97,30 @@ jobs:
           ./tests/postgres-baseline.ps1 -PgBin /usr/lib/postgresql/16/bin `
             -AxCli (Get-Command cargo-axonyx).Source -Scratch $env:RUNNER_TEMP `
             -BuildTarget (Join-Path $env:GITHUB_WORKSPACE 'target') -Cms -Recovery -Migration
+  postgres-tls:
+    name: Local PostgreSQL Verified TLS
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install PostgreSQL and OpenSSL tools
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || ! command -v openssl >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y postgresql-16 openssl
+          fi
+      - name: Install published Axonyx CLI
+        run: cargo install cargo-axonyx --version '=${{ env.LEGURA_AXONYX_CLI_VERSION }}' --locked --debug
+      - name: Verify CLI migrations, CMS and certificate rejection over TLS
+        shell: pwsh
+        run: |
+          ./tests/postgres-baseline.ps1 -PgBin /usr/lib/postgresql/16/bin `
+            -AxCli (Get-Command cargo-axonyx).Source -Scratch $env:RUNNER_TEMP `
+            -BuildTarget (Join-Path $env:GITHUB_WORKSPACE 'target') -Cms `
+            -TlsOpenSsl (Get-Command openssl).Source
   source-format:
     name: Axonyx Source Format
     if: github.event_name != 'push'

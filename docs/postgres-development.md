@@ -23,6 +23,8 @@ For the native PostgreSQL path, use `AX_SECRET_DB_DIALECT=postgres`, `AX_SECRET_
 
 For an isolated TLS rehearsal, add `-Cms -TlsOpenSsl <path-to-openssl>` to the local smoke command without any recovery or migration flags. It generates disposable certificates, requires TLS on the cluster, checks that the published Axonyx CLI can apply and roll back migrations over verified TLS, and tests CMS startup and content with the trusted CA as well as rejection of a different CA and a name mismatch. Offline backup, restore, and SQLite migration remain loopback-only without TLS.
 
+Legura CI runs this rehearsal as **Local PostgreSQL Verified TLS** on Ubuntu with PostgreSQL 16 and the published Axonyx CLI. It is separate from the backup and restore job and does not require external databases or secrets.
+
 ## Back up and rehearse recovery
 
 Use the `legura-maintenance` binary with local PostgreSQL client tools from the server's major version. Stop the CMS and all other database and media writers first. `--offline` confirms that operator step; it does not stop a process. Use a private parent directory for the bundle and restored media, especially on Windows where access controls are inherited.
