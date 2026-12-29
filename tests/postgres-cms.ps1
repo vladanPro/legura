@@ -1,11 +1,12 @@
 # Called by postgres-baseline.ps1 -Cms with its isolated loopback database.
-param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget, [string] $PgBin, [switch] $Recovery, [switch] $Migration, [switch] $MigrationRecovery)
+param([Parameter(Mandatory)][string] $AxCli, [Parameter(Mandatory)][string] $Artifacts, [int] $Port, [string] $BuildTarget, [string] $PgBin, [switch] $Recovery, [switch] $Migration, [switch] $MigrationRecovery, [string] $WrongTlsCa)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 foreach ($file in @('.env', '.env.local', '.env.production')) {
   if (Test-Path -LiteralPath (Join-Path $project $file)) { throw 'Run the CMS proof from a dedicated checkout with no .env configuration' }
 }
-if ($env:AX_SECRET_DB_DIALECT -cne 'postgres' -or $env:AX_SECRET_DB_URL -cnotmatch '^postgresql://legura_test:[0-9a-f]+@127\.0\.0\.1:[0-9]+/postgres\?sslmode=disable$') {
+$expectedUrl = if ($WrongTlsCa) { '^postgresql://legura_test:[0-9a-f]+@localhost:[0-9]+/postgres\?sslmode=verify-full&sslrootcert=[^&]+$' } else { '^postgresql://legura_test:[0-9a-f]+@127\.0\.0\.1:[0-9]+/postgres\?sslmode=disable$' }
+if ($env:AX_SECRET_DB_DIALECT -cne 'postgres' -or $env:AX_SECRET_DB_URL -cnotmatch $expectedUrl) {
   throw 'Expected the isolated PostgreSQL baseline cluster'
 }
 $env:AX_SECRET_SESSION_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
@@ -57,7 +58,7 @@ function Expect([hashtable] $Response, [int] $Status, [string] $Step) {
   if ($Response.Status -ne $Status) { throw "${Step}: expected HTTP $Status, got $($Response.Status); see $Artifacts/cms.err" }
 }
 
-function Start-Cms {
+function Start-Cms([switch] $Refused) {
   $options = @{
     FilePath = Join-Path $env:CARGO_TARGET_DIR "release/axonyx-production$suffix"
     WorkingDirectory = $project
@@ -67,12 +68,31 @@ function Start-Cms {
   }
   if ($IsWindows) { $options.WindowStyle = 'Hidden' }
   $script:process = Start-Process @options
+  if ($Refused) {
+    if (!$script:process.WaitForExit(15000) -or $script:process.ExitCode -eq 0) { throw 'CMS did not reject the unverified PostgreSQL connection' }
+    return
+  }
   for ($i = 0; $i -lt 60; $i++) {
     if ($script:process.HasExited) { throw "Actual Legura server failed to start; see $Artifacts/cms.err" }
     try { if ((Send '/__axonyx/health').Status -eq 200) { return } } catch { }
     Start-Sleep -Milliseconds 250
   }
   throw "Actual Legura server did not become ready; see $Artifacts/cms.err"
+}
+
+function Test-TlsRejections {
+  $verified = $env:AX_SECRET_DB_URL
+  try {
+    $encodedWrongCa = [uri]::EscapeDataString($WrongTlsCa.Replace('\', '/'))
+    $env:AX_SECRET_DB_URL = $verified -replace 'sslrootcert=.*$', "sslrootcert=$encodedWrongCa"
+    Start-Cms -Refused
+    $env:AX_SECRET_DB_URL = $verified.Replace('@localhost:', '@127.0.0.1:')
+    Start-Cms -Refused
+    Write-Host 'PASS: Legura refuses an unrelated PostgreSQL CA and a certificate name mismatch'
+  } finally {
+    Stop-Cms
+    $env:AX_SECRET_DB_URL = $verified
+  }
 }
 
 function Stop-Cms {
@@ -256,6 +276,7 @@ try {
     & cargo build --locked --bin legura-maintenance
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL maintenance tool build failed' }
   }
+  if ($WrongTlsCa) { Test-TlsRejections }
   Start-Cms
   Expect (Send '/setup') 200 'Setup page'
   $preLogin = Send '/__axonyx/csrf'
