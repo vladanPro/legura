@@ -77,6 +77,10 @@ try {
   $server = $true
   $env:PGPASSWORD = $password
   Invoke-Tool $psql ($pg + @('-c', 'CREATE SCHEMA legura; ALTER ROLE legura_test SET search_path = legura;'))
+  if ($TlsOpenSsl) {
+    $encrypted = Invoke-Tool $psql ($pg + @('-Atc', 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid();'))
+    if ($encrypted -ne 't') { throw 'Expected an encrypted test database connection' }
+  }
 
   [IO.File]::WriteAllText((Join-Path $scratchRoot 'Axonyx.toml'), "[app]`nname = `"legura-baseline-test`"`n")
   Push-Location $scratchRoot
@@ -87,13 +91,6 @@ try {
     $env:AX_SECRET_DB_DIALECT = 'postgres'
     $env:AX_SECRET_DB_TRANSPORT = 'direct'
     $env:AX_SECRET_DB_URL = "postgresql://legura_test:${password}@${dbAuthority}/postgres?$driverOptions"
-    if ($TlsOpenSsl) {
-      $baseline = Join-Path $migrations '20261214000000_001_baseline/up.sql'
-      Invoke-Tool $psql ($pg + @('--single-transaction', '-f', $baseline))
-      & (Join-Path $PSScriptRoot 'postgres-cms.ps1') -AxCli $AxCli -Artifacts $scratchRoot `
-        -Port $HttpPort -BuildTarget $BuildTarget -PgBin $PgBin -WrongTlsCa $wrongCa
-      return
-    }
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Invoke-Tool $psql ($pg + @('-f', (Join-Path $PSScriptRoot 'postgres-baseline.sql')))
@@ -102,10 +99,11 @@ try {
     if ($count -ne '0') { throw 'Rollback left product tables or views behind' }
     Invoke-Tool $AxCli @('db', 'migrate', '--dir', $migrations)
     Write-Host 'PASS: PostgreSQL baseline, guards, starters, rollback and reapply'
+    if ($TlsOpenSsl) { Write-Host 'PASS: published CLI applied and rolled back migrations over verified PostgreSQL TLS' }
     if ($Cms) {
       & (Join-Path $PSScriptRoot 'postgres-cms.ps1') -AxCli $AxCli -Artifacts $scratchRoot `
         -Port $HttpPort -BuildTarget $BuildTarget -PgBin $PgBin -Recovery:$Recovery `
-        -Migration:($Migration -or $MigrationRecovery) -MigrationRecovery:$MigrationRecovery
+        -Migration:($Migration -or $MigrationRecovery) -MigrationRecovery:$MigrationRecovery -WrongTlsCa $wrongCa
     }
   } finally { Pop-Location }
 } finally {
