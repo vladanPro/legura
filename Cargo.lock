@@ -931,10 +931,13 @@ dependencies = [
  "r2d2",
  "r2d2_postgres",
  "rusqlite",
+ "rustls",
+ "rustls-pemfile",
  "serde",
  "serde_json",
  "sha2",
  "tar",
+ "tokio-postgres-rustls",
  "url",
 ]
 

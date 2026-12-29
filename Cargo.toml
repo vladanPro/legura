@@ -17,6 +17,9 @@ rusqlite = { version = "0.37", features = ["backup", "bundled"] }
 postgres = "=0.19.10"
 r2d2 = "0.8"
 r2d2_postgres = "=0.18.2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rustls-pemfile = "2"
+tokio-postgres-rustls = "0.12"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 getrandom = "0.2"

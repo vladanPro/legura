@@ -1,6 +1,6 @@
 # PostgreSQL development
 
-The PostgreSQL profile uses the compiled server, a direct loopback connection, and the `legura` schema as the role's search path. PostgreSQL mode does not open a SQLite database. To move an existing installation, use the separate offline [SQLite migration](#migrate-an-existing-sqlite-installation) into a new database rather than switching the driver in place. This is not a production installation guide. SQLite remains the default for the existing installer and maintenance tools.
+The PostgreSQL profile uses the compiled server, a direct connection, and the `legura` schema as the role's search path. PostgreSQL mode does not open a SQLite database. To move an existing installation, use the separate offline [SQLite migration](#migrate-an-existing-sqlite-installation) into a new database rather than switching the driver in place. This is not a production installation guide. SQLite remains the default for the existing installer and maintenance tools.
 
 SQLite continues to use `db/migrations` with its existing history. `db/postgres-migrations` is a separate ledger for new PostgreSQL databases. Do not apply both directories to the same database. The baseline includes the product tables, seeded settings, account and media constraints, and the PostgreSQL session-store schema that Axonyx expects.
 
@@ -19,7 +19,9 @@ pwsh -NoProfile -File tests/postgres-baseline.ps1 `
 
 Add `-Cms` to the same command from a dedicated checkout without any `.env` files. The smoke builds the regular Legura app and starts it against the test database. It uses temporary private disk storage, while metadata and permissions use the PostgreSQL catalog. The app and PostgreSQL processes are stopped at the end. Use `-BuildTarget` with a dedicated absolute Cargo target path to reuse build artifacts between smoke runs.
 
-For the native PostgreSQL path, use `AX_SECRET_DB_DIALECT=postgres`, `AX_SECRET_DB_TRANSPORT=direct`, and a PostgreSQL URL with an IP loopback host and `sslmode=disable`; remote targets are intentionally rejected. Set the database role's `search_path` to `legura` and run `cargo ax db migrate --dir db/postgres-migrations` before starting the server. Do not use the existing SQLite `local.ps1` launcher for this profile.
+For the native PostgreSQL path, use `AX_SECRET_DB_DIALECT=postgres`, `AX_SECRET_DB_TRANSPORT=direct`, and either an IP loopback URL with `sslmode=disable` or a URL with `sslmode=verify-full&sslrootcert=<URL-encoded-path-to-PEM-CA>`. The TLS profile requires an explicit CA file and accepts only those two query parameters. The URL host must match the server certificate. Set the database role's `search_path` to `legura` and run `cargo ax db migrate --dir db/postgres-migrations` before starting the server. Do not use the existing SQLite `local.ps1` launcher for either profile.
+
+For an isolated TLS rehearsal, add `-Cms -TlsOpenSsl <path-to-openssl>` to the local smoke command without any recovery or migration flags. It generates disposable certificates, requires TLS on the cluster, checks that the published Axonyx CLI can apply and roll back migrations over verified TLS, and tests CMS startup and content with the trusted CA as well as rejection of a different CA and a name mismatch. Offline backup, restore, and SQLite migration remain loopback-only without TLS.
 
 ## Back up and rehearse recovery
 
@@ -37,7 +39,7 @@ The bundle contains a custom PostgreSQL dump and the exact media files reference
 
 Restore never overwrites a database or directory. If it fails after creating a destination, the partial destination stays inactive for inspection; use a new name and directory to retry. A successful restore also stays inactive until you explicitly configure the CMS. Keep the same media store ID, set the database as the new app target, and use fresh independent session secrets.
 
-Add `-Cms -Recovery` to the smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Legura CI runs the same smoke on Ubuntu with PostgreSQL 16 and the published Axonyx CLI. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, remote TLS, and PostgreSQL offline account recovery.
+Add `-Cms -Recovery` to the smoke to build Legura, generate a real backup, reject tampering and existing destinations, and boot the CMS on the restored database and media. Legura CI runs the same smoke on Ubuntu with PostgreSQL 16 and the published Axonyx CLI. Before offering PostgreSQL as a production installation option, verify the complete role and content matrix, backup and restore against a remote TLS deployment, and PostgreSQL offline account recovery.
 
 ## Migrate an existing SQLite installation
 
